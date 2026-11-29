@@ -1,0 +1,126 @@
+@import 'tailwindcss';
+
+/*
+  CampusBuddy visual language
+  ---------------------------
+  Late-evening palette: students use this between classes and at 11pm, so the
+  default is dark, low-glare ink with one high-energy accent reserved for the
+  voice affordance. Serif display type against a mono meta layer keeps it from
+  reading like another generic SaaS dashboard.
+*/
+@theme {
+  --color-ink-950: #08090c;
+  --color-ink-900: #0c0e13;
+  --color-ink-850: #11141b;
+  --color-ink-800: #161a23;
+  --color-ink-700: #1f2430;
+  --color-ink-600: #2b3242;
+  --color-ink-400: #5d6678;
+  --color-ink-300: #8b94a6;
+  --color-ink-200: #c3cad6;
+
+  --color-signal-300: #e2fb8c;
+  --color-signal-400: #cdf45c;
+  --color-signal-500: #b6e52e;
+  --color-signal-600: #8fb81f;
+
+  --color-violet-400: #9d8dff;
+  --color-violet-500: #7c6bff;
+
+  --color-ember-400: #ff8a5c;
+  --color-ember-500: #ff6b5e;
+
+  --color-sky-cool: #5ec8f0;
+
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-ink-950 text-ink-200 font-sans antialiased;
+    background-image:
+      radial-gradient(60rem 40rem at 15% -10%, rgba(124, 107, 255, 0.14), transparent 60%),
+      radial-gradient(50rem 35rem at 95% 0%, rgba(182, 229, 46, 0.08), transparent 55%);
+    background-attachment: fixed;
+  }
+  ::selection {
+    @apply bg-signal-400 text-ink-950;
+  }
+  *:focus-visible {
+    @apply outline-2 outline-offset-2 outline-signal-400;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-ink-700/70 bg-ink-900/70 backdrop-blur-sm;
+  }
+  .meta {
+    @apply font-mono text-[11px] uppercase tracking-[0.12em] text-ink-400;
+  }
+  /* Tailwind v4 cannot @apply a custom class, so the shared button base is
+     applied to every variant via a selector list. */
+  .btn,
+  .btn-primary,
+  .btn-ghost,
+  .btn-quiet {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium
+           transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply bg-signal-400 text-ink-950 hover:bg-signal-300;
+  }
+  .btn-ghost {
+    @apply border border-ink-700 text-ink-200 hover:border-ink-600 hover:bg-ink-800;
+  }
+  .btn-quiet {
+    @apply text-ink-300 hover:bg-ink-800 hover:text-ink-200;
+  }
+  .field {
+    @apply w-full rounded-xl border border-ink-700 bg-ink-850 px-3 py-2 text-sm text-ink-200
+           placeholder:text-ink-400 focus:border-signal-500 focus:outline-none;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium;
+  }
+}
+
+/* The listening orb: a slow double pulse, the visual heartbeat of the product. */
+@keyframes orb-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.35); opacity: 0; }
+}
+.orb-ring {
+  animation: orb-pulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.orb-ring-delayed {
+  animation: orb-pulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) 0.8s infinite;
+}
+
+@keyframes bar-dance {
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(1); }
+}
+.bar {
+  animation: bar-dance 0.9s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise {
+  animation: rise 0.28s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-ring, .orb-ring-delayed, .bar, .rise {
+    animation: none !important;
+  }
+}
