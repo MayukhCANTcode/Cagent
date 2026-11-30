@@ -1,0 +1,9 @@
+.git
+node_modules
+client/node_modules
+client/dist
+server/node_modules
+server/.env
+cagent-demo.mp4
+cagent-deck.html
+cagent-deck.pdf
