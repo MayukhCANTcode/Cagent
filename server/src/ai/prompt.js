@@ -53,7 +53,7 @@ Act when a reasonable person would. Ask when key information is missing:
 - a deadline or event has a date but no stated time ("I have an assignment due tomorrow" or "I have an interview on Thursday" -> still emit the create operation, and set clarification to "What time is the assignment due?" / "What time on Thursday is the interview?");
 - the utterance is a fragment that could be several things.
 Set "clarification" to ONE short spoken question. One question, never a list.
-If ACTIVE VOICE DIALOGUE is provided, combine all details already given across earlier turns with the latest answer into complete operations. Once the missing detail is answered (or if the student says "no time", "end of day", "all day", or "skip"), set "clarification" to null and confidence >= 0.85.
+If ACTIVE VOICE DIALOGUE is provided, combine all details already given across earlier turns with the latest answer into complete operations. Once the missing detail is answered (or if the student says "just add it", "add it without the time", "without time", "no time", "end of day", "all day", "skip", or "yes"), emit the complete operation(s) from the earlier turns, set "clarification" to null, and set confidence >= 0.85.
 
 MULTIPLE ITEMS
 "I have three exams next week — DBMS Monday, OS Wednesday, CN Friday" is three create operations, not one. Split freely; each operation gets its own verbatim dateExpression.

@@ -47,22 +47,60 @@ export function countdown(value, zone) {
   return when.toRelative({ base: DateTime.now().setZone(zone) });
 }
 
-export const CATEGORY_STYLE = {
-  assignment: { label: 'Assignment', cls: 'border-sky-cool/40 text-sky-cool bg-sky-cool/10' },
-  exam: { label: 'Exam', cls: 'border-ember-500/40 text-ember-400 bg-ember-500/10' },
-  project: { label: 'Project', cls: 'border-violet-400/40 text-violet-400 bg-violet-500/10' },
-  placement: { label: 'Placement', cls: 'border-signal-400/40 text-signal-400 bg-signal-400/10' },
-  club: { label: 'Club', cls: 'border-pink-400/40 text-pink-300 bg-pink-400/10' },
-  class: { label: 'Class', cls: 'border-ink-600 text-ink-300 bg-ink-800' },
-  personal: { label: 'Personal', cls: 'border-emerald-400/40 text-emerald-300 bg-emerald-400/10' },
-  other: { label: 'Other', cls: 'border-ink-600 text-ink-300 bg-ink-800' },
-};
+/**
+ * The time shown in the rail gutter: the hour this lands on, or a dash when
+ * the item floats. Deadlines set at the end of the day are shown as the day's
+ * edge rather than a precise-looking 11:59.
+ */
+export function railTime(task, zone) {
+  const value = anchorOf(task);
+  if (!value) return '—';
+  const when = dt(value, zone);
+  if (task.allDay) return 'all day';
+  if (when.hour === 23 && when.minute === 59) return 'end of day';
+  return when.toFormat('HH:mm');
+}
 
-export const PRIORITY_STYLE = {
-  critical: 'bg-ember-500',
-  high: 'bg-signal-400',
-  medium: 'bg-ink-400',
-  low: 'bg-ink-600',
+/** Groups a flat list into day buckets, in order, for the rail's day markers. */
+export function groupByDay(tasks, zone) {
+  const groups = new Map();
+  for (const task of tasks) {
+    const value = anchorOf(task);
+    const key = value ? dt(value, zone).toISODate() : 'unscheduled';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(task);
+  }
+  return [...groups.entries()];
+}
+
+/** "Today", "Tomorrow", "Friday", "Mon 8 Dec" — for a day marker on the rail. */
+export function dayHeading(isoDate, zone) {
+  if (isoDate === 'unscheduled') return 'No date yet';
+  const day = DateTime.fromISO(isoDate, { zone });
+  const now = DateTime.now().setZone(zone);
+  const diff = Math.round(day.startOf('day').diff(now.startOf('day'), 'days').days);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Tomorrow';
+  if (diff === -1) return 'Yesterday';
+  if (diff > 1 && diff < 7) return day.toFormat('cccc');
+  return day.toFormat('ccc d LLL');
+}
+
+/*
+  Tinted labels in the Scaler manner: a pale wash, a hairline a shade deeper,
+  and text dark enough to read at 11px. Five hues carry the academic
+  categories and the rest stay grey — a different colour for every category
+  turns a list into a rainbow and stops any one of them meaning anything.
+*/
+export const CATEGORY_STYLE = {
+  assignment: { label: 'Assignment', cls: 'border-[#c3d6ff] bg-[#e6eeff] text-[#0b4acc]' },
+  exam: { label: 'Exam', cls: 'border-[#ffc8d1] bg-[#ffe6ea] text-[#c32a44]' },
+  project: { label: 'Project', cls: 'border-[#dec9f8] bg-[#f0e6fd] text-[#6b4fa8]' },
+  placement: { label: 'Placement', cls: 'border-[#f8d6ac] bg-[#fdecd7] text-[#9a5a12]' },
+  club: { label: 'Club', cls: 'border-[#bfe2cf] bg-[#e3f3ea] text-[#19704a]' },
+  class: { label: 'Class', cls: 'border-ink-700 bg-ink-850 text-ink-400' },
+  personal: { label: 'Personal', cls: 'border-ink-700 bg-ink-850 text-ink-400' },
+  other: { label: 'Other', cls: 'border-ink-700 bg-ink-850 text-ink-400' },
 };
 
 export function minutesLabel(minutes) {

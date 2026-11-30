@@ -41,25 +41,29 @@ export default function ProposalCard({ proposal, zone, onConfirm, onDiscard, onT
   const confidence = Math.round((proposal.confidence || 0) * 100);
 
   return (
-    <section className="panel rise overflow-hidden">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-ink-800 px-5 py-4">
-        <div className="min-w-0">
-          <p className="meta mb-1">Heard</p>
-          <p className="truncate text-sm text-ink-300">“{proposal.transcript}”</p>
-          <p className="mt-2 font-display text-xl text-ink-200">{proposal.reply}</p>
+    <section className="card-loud rise overflow-hidden">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-ink-200 px-5 py-4">
+        <div className="min-w-0 flex-1">
+          <p className="label mb-2">You said</p>
+          <p className="truncate font-display text-[17px] italic text-ink-300">
+            “{proposal.transcript}”
+          </p>
+          <p className="mt-2 text-[19px] font-bold leading-snug tracking-[-0.02em] text-ink-200">
+            {proposal.reply}
+          </p>
         </div>
         <ConfidenceDial value={confidence} />
       </header>
 
       {proposal.clarification && (
-        <div className="flex items-start gap-3 border-b border-ink-800 bg-ember-500/5 px-5 py-3">
-          <AlertIcon size={18} className="mt-0.5 shrink-0 text-ember-400" />
-          <p className="text-sm text-ember-400">{proposal.clarification}</p>
+        <div className="flex items-start gap-3 border-b border-ink-700 bg-flare-100 px-5 py-3">
+          <AlertIcon size={17} className="mt-0.5 shrink-0 text-[#9a5a12]" />
+          <p className="text-sm font-medium text-[#9a5a12]">{proposal.clarification}</p>
         </div>
       )}
 
       {operations.length > 0 && (
-        <ul className="divide-y divide-ink-800">
+        <ul className="divide-y divide-ink-700">
           {operations.map((op, index) => (
             <OperationRow
               key={index}
@@ -73,30 +77,33 @@ export default function ProposalCard({ proposal, zone, onConfirm, onDiscard, onT
       )}
 
       {proposal.intent === 'email_draft' && proposal.emailDraft && (
-        <EmailDraftCard
-          initialDraft={proposal.emailDraft}
-          onToast={onToast}
-          onDiscard={onDiscard}
-        />
+        <EmailDraftCard initialDraft={proposal.emailDraft} onToast={onToast} onDiscard={onDiscard} />
       )}
 
       {proposal.results && (
         <div className="px-5 py-4">
-          <p className="meta mb-2">{proposal.results.length} item(s)</p>
-          <ul className="space-y-1 text-sm text-ink-300">
-            {proposal.results.slice(0, 8).map((t) => (
-              <li key={t.id}>· {t.title}</li>
-            ))}
-            {proposal.results.length === 0 && <li className="text-ink-400">Nothing scheduled.</li>}
-          </ul>
+          {proposal.results.length === 0 ? (
+            <p className="text-sm text-ink-400">Nothing scheduled in that window.</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {proposal.results.slice(0, 8).map((t) => (
+                <li key={t.id} className="flex items-baseline gap-2.5 text-sm text-ink-300">
+                  <span className="size-1 shrink-0 translate-y-[-2px] rounded-full bg-ink-600" />
+                  {t.title}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
       {operations.length > 0 && (
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-800 px-5 py-3">
-          <p className="meta">
-            {proposal.meta?.degraded ? 'Rule-based reading' : `Read by ${proposal.meta?.model || 'Gemini'}`}
-            {proposal.meta?.latencyMs ? ` · ${proposal.meta.latencyMs}ms` : ''}
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-700 bg-ink-900 px-5 py-3">
+          <p className="text-[13px] text-ink-400">
+            {proposal.meta?.degraded
+              ? 'Read by the offline parser'
+              : `Read by ${proposal.meta?.model || 'Gemini'}`}
+            {proposal.meta?.latencyMs ? ` in ${proposal.meta.latencyMs} ms` : ''}
           </p>
           <div className="flex items-center gap-2">
             <button type="button" className="btn-quiet" onClick={onDiscard} disabled={busy}>
@@ -109,7 +116,7 @@ export default function ProposalCard({ proposal, zone, onConfirm, onDiscard, onT
               disabled={busy || blocking}
               title={blocking ? 'Fix the highlighted details first' : undefined}
             >
-              <CheckIcon size={16} /> {busy ? 'Saving…' : 'Confirm & Add to Calendar'}
+              <CheckIcon size={16} /> {busy ? 'Saving' : 'Add to calendar'}
             </button>
           </div>
         </footer>
@@ -133,24 +140,22 @@ function OperationRow({ op, zone, onChange, onRemove }) {
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="chip border-ink-600 bg-ink-800 text-ink-300">{OP_LABEL[op.op] || op.op}</span>
-        {isCreate && patch.category && (
-          <span className={`chip ${category.cls}`}>{category.label}</span>
-        )}
-        {patch.course && <span className="meta">{patch.course}</span>}
+        {isCreate && patch.category && <span className={`chip ${category.cls}`}>{category.label}</span>}
+        {patch.course && <span className="meta text-ink-300">{patch.course}</span>}
         {op.dateExpression && (
-          <span className="meta text-ink-400">
-            from “{op.dateExpression}”
+          <span className="meta">
+            read from “{op.dateExpression}”
             {op.dateSource === 'resolver_override' && (
-              <span className="ml-1 text-signal-400">· date corrected</span>
+              <span className="ml-1.5 text-signal-400">date corrected</span>
             )}
           </span>
         )}
         <button
           type="button"
           onClick={onRemove}
-          className="ml-auto text-xs text-ink-400 hover:text-ember-400"
+          className="ml-auto text-[13px] text-ink-400 transition-colors hover:text-ember-400"
         >
-          remove
+          Remove
         </button>
       </div>
 
@@ -164,7 +169,7 @@ function OperationRow({ op, zone, onChange, onRemove }) {
           />
         ) : (
           <p className="self-center text-sm font-medium text-ink-200">
-            {op.targetTitle || patch.title || '—'}
+            {op.targetTitle || patch.title || 'That item'}
           </p>
         )}
 
@@ -173,7 +178,7 @@ function OperationRow({ op, zone, onChange, onRemove }) {
             <ClockIcon size={16} className="text-ink-400" />
             <input
               type="datetime-local"
-              className="field w-auto font-mono text-xs"
+              className="field w-auto text-[13px]"
               value={localValue}
               onChange={(e) => {
                 const dt = e.target.value ? DateTime.fromISO(e.target.value, { zone }) : null;
@@ -191,19 +196,27 @@ function OperationRow({ op, zone, onChange, onRemove }) {
       </div>
 
       {op.whenLabel && (
-        <p className="mt-2 text-sm text-ink-300">
-          <span className="text-signal-400">{op.whenLabel}</span>
-          {patch.estimatedMinutes ? ` · about ${patch.estimatedMinutes} min` : ''}
-          {patch.reminders?.length ? ` · ${patch.reminders.length} reminder(s)` : ''}
+        <p className="mt-2.5 flex flex-wrap items-center gap-x-2.5 text-sm">
+          <span className="font-medium text-signal-400">{op.whenLabel}</span>
+          {patch.estimatedMinutes ? (
+            <span className="meta">about {patch.estimatedMinutes} min</span>
+          ) : null}
+          {patch.reminders?.length ? (
+            <span className="meta">
+              {patch.reminders.length} reminder{patch.reminders.length > 1 ? 's' : ''}
+            </span>
+          ) : null}
         </p>
       )}
 
       {op.issues?.map((issue, i) => (
         <p
           key={i}
-          className={`mt-2 text-xs ${issue.blocking ? 'text-ember-400' : 'text-ink-400'}`}
+          className={`mt-2 flex items-start gap-2 text-[13px] ${
+            issue.blocking ? 'text-ember-400' : 'text-ink-400'
+          }`}
         >
-          {issue.blocking ? '⚠ ' : '· '}
+          {issue.blocking && <AlertIcon size={14} className="mt-0.5 shrink-0" />}
           {issue.message}
         </p>
       ))}
@@ -211,24 +224,34 @@ function OperationRow({ op, zone, onChange, onRemove }) {
   );
 }
 
+/**
+ * How sure the interpreter is. A dial rather than a number alone, because the
+ * useful question is "is this safe to accept without reading it closely", and
+ * a shape answers that faster than a percentage.
+ */
 function ConfidenceDial({ value }) {
-  const tone = value >= 80 ? 'text-signal-400' : value >= 55 ? 'text-sky-cool' : 'text-ember-400';
+  const tone = value >= 80 ? 'text-mint-400' : value >= 55 ? 'text-sky-cool' : 'text-ember-400';
   const circumference = 2 * Math.PI * 16;
   return (
-    <div className="flex shrink-0 items-center gap-2">
-      <svg width="42" height="42" viewBox="0 0 40 40" className={tone} aria-hidden="true">
-        <circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" strokeWidth="3" opacity="0.15" />
+    <div className="flex shrink-0 items-center gap-2.5">
+      <svg width="40" height="40" viewBox="0 0 40 40" className={tone} aria-hidden="true">
+        <circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" strokeWidth="2.5" opacity="0.18" />
         <circle
-          cx="20" cy="20" r="16" fill="none" stroke="currentColor" strokeWidth="3"
+          cx="20"
+          cy="20"
+          r="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - value / 100)}
           transform="rotate(-90 20 20)"
         />
       </svg>
-      <div>
-        <p className={`font-mono text-sm ${tone}`}>{value}%</p>
-        <p className="meta">confidence</p>
+      <div className="leading-tight">
+        <p className={`tabular text-[15px] font-semibold ${tone}`}>{value}%</p>
+        <p className="text-[12px] text-ink-400">sure</p>
       </div>
     </div>
   );

@@ -9,3 +9,4 @@ COPY src ./src
 
 EXPOSE 4100
 CMD ["node", "src/index.js"]
+

@@ -92,9 +92,28 @@ export async function interpretUtterance({ user, transcript, channel = 'voice', 
     degraded = true;
   }
 
-  const operations = plan.operations
+  let operations = plan.operations
     .map((op) => resolveOperation(op, { now, openItems, user }))
     .filter(Boolean);
+
+  const skipTimeAnswer =
+    conversation.length > 0 &&
+    /\b(all day|no (?:due )?time|without(?: the| a)? time|skip(?: the time)?|any ?time|doesn'?t matter|does not matter|don'?t know|idk|not sure|no idea|end of day|eod|default(?: time)?|just add(?: it)?|add it(?: anyway)?|save it|go ahead|confirm|yes|yep|yeah|do it|leave(?: the)? time|forget(?: the)? time|never ?mind(?: the)? time)\b/i.test(
+      transcript
+    );
+
+  // If the student said "just add it" / "add it without the time" and the model
+  // returned no operations for this turn, recover the operation from earlier turns.
+  if (skipTimeAnswer && operations.length === 0) {
+    const recovered = heuristicInterpret(heuristicInput, now, openItems);
+    operations = recovered.operations
+      .map((op) => resolveOperation(op, { now, openItems, user }))
+      .filter(Boolean);
+    if (operations.length > 0 && plan.intent === 'unclear') {
+      plan.intent = recovered.intent;
+      plan.confidence = Math.max(plan.confidence, 0.85);
+    }
+  }
 
   // A model can claim an intent its operations do not support. Trust the
   // operations — they are what would actually be written.
@@ -103,10 +122,6 @@ export async function interpretUtterance({ user, transcript, channel = 'voice', 
     intent = plan.clarification ? 'unclear' : intent;
     confidence = Math.min(confidence, 0.4);
   }
-
-  const skipTimeAnswer =
-    conversation.length > 0 &&
-    /\b(all day|no time|skip|any ?time|doesn'?t matter|end of day|eod|default)\b/i.test(transcript);
 
   const blockers = operations.flatMap((op) => op.issues.filter((i) => i.blocking));
   const missingTimeOp = skipTimeAnswer

@@ -1,20 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <defs>
-    <linearGradient id="bg" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1c2230" />
-      <stop offset="100%" stop-color="#0c0e13" />
-    </linearGradient>
-    <linearGradient id="accent" x1="6" y1="6" x2="26" y2="26" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#cdf45c" />
-      <stop offset="100%" stop-color="#9d8dff" />
-    </linearGradient>
-  </defs>
-  <rect x="1.5" y="1.5" width="29" height="29" rx="8.5" fill="url(#bg)" stroke="url(#accent)" stroke-width="1.5" />
-  <path d="M11 6.5v3M21 6.5v3" stroke="#8b94a6" stroke-width="1.6" stroke-linecap="round" />
-  <path d="M9.5 16v4" stroke="#9d8dff" stroke-width="2.2" stroke-linecap="round" />
-  <path d="M14 12.5v10" stroke="#cdf45c" stroke-width="2.2" stroke-linecap="round" />
-  <path d="M18.5 14.5v6.5" stroke="#cdf45c" stroke-width="2.2" stroke-linecap="round" />
-  <path d="M22.5 16.5v3" stroke="#5ec8f0" stroke-width="2.2" stroke-linecap="round" />
-  <circle cx="24.5" cy="9.5" r="1.8" fill="#cdf45c" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#06100d"/>
+  <text x="15" y="23" font-family="'Plus Jakarta Sans', Verdana, sans-serif" font-size="22"
+        font-weight="800" letter-spacing="-1" fill="#f7f6e8" text-anchor="middle">C</text>
+  <circle cx="26" cy="22" r="2.6" fill="#e3d0fb"/>
 </svg>
-

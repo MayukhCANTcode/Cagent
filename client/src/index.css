@@ -1,126 +1,255 @@
 @import 'tailwindcss';
 
 /*
-  CampusBuddy visual language
-  ---------------------------
-  Late-evening palette: students use this between classes and at 11pm, so the
-  default is dark, low-glare ink with one high-energy accent reserved for the
-  voice affordance. Serif display type against a mono meta layer keeps it from
-  reading like another generic SaaS dashboard.
+  Cagent visual language — after Scaler × Wispr Flow
+  --------------------------------------------------
+  Taken from the Scaler x Flow hackathon site, because that is the Scaler
+  work this product belongs next to:
+
+    · two worlds — a deep emerald night with a teal glow for the moment you
+      speak, and a cream page for everything you have already said;
+    · headlines in a geometric sans with the second phrase in a lilac italic
+      serif, so the accent is a change of voice rather than a change of
+      colour alone;
+    · small tracked caps for labels, the way that site marks REGISTRATIONS
+      CLOSE and KEY DATES;
+    · lilac, sign-yellow, orange and Scaler blue as spot colours on cream;
+    · one black-bordered card with a hard offset shadow wherever something
+      is the thing to deal with right now.
+
+  The time rail is ours and survives every reskin, because it is doing work.
+
+  Token names carry over from earlier builds, so the ink scale reads as
+  "distance from the page": ink-950 is a card surface, ink-200 is the text.
 */
 @theme {
-  --color-ink-950: #08090c;
-  --color-ink-900: #0c0e13;
-  --color-ink-850: #11141b;
-  --color-ink-800: #161a23;
-  --color-ink-700: #1f2430;
-  --color-ink-600: #2b3242;
-  --color-ink-400: #5d6678;
-  --color-ink-300: #8b94a6;
-  --color-ink-200: #c3cad6;
+  --color-ink-950: #ffffff;
+  --color-ink-900: #fbfbea;
+  --color-ink-850: #f4f3e0;
+  --color-ink-800: #edebd6;
+  --color-ink-700: #e3e1c9;
+  --color-ink-600: #c7c5ac;
+  --color-ink-500: #8e8c7c;
+  --color-ink-400: #5b5b52;
+  --color-ink-300: #33332e;
+  --color-ink-200: #111111;
 
-  --color-signal-300: #e2fb8c;
-  --color-signal-400: #cdf45c;
-  --color-signal-500: #b6e52e;
-  --color-signal-600: #8fb81f;
+  /* Night: the hero, the header, anywhere you are speaking. */
+  --color-night-900: #06100d;
+  --color-night-800: #0b1a16;
+  --color-night-700: #123029;
+  --color-night-glow: #0e5e52;
+  --color-cream: #f7f6e8;
 
-  --color-violet-400: #9d8dff;
-  --color-violet-500: #7c6bff;
+  /* Scaler blue — the primary press. */
+  --color-signal-300: #3d7dff;
+  --color-signal-400: #0b5cff;
+  --color-signal-500: #0a4ed6;
+  --color-signal-600: #073ba3;
 
-  --color-ember-400: #ff8a5c;
-  --color-ember-500: #ff6b5e;
+  /* Lilac — voice, AI, anything the assistant did. */
+  --color-lilac-100: #f0e6fd;
+  --color-lilac-200: #e3d0fb;
+  --color-lilac-400: #7b5bc4;
+  --color-violet-400: #6b4fa8;
+  --color-violet-500: #7b5bc4;
 
-  --color-sky-cool: #5ec8f0;
+  /* Spot colours from the signs and badges. */
+  --color-flare-400: #f79a3e;
+  --color-flare-100: #fdecd7;
+  --color-sun-400: #ffd02e;
+
+  /* Scheduled, past due, done. */
+  --color-sky-cool: #0e6b61;
+  --color-ember-400: #d32f4b;
+  --color-ember-500: #ff5c73;
+  --color-mint-400: #1f8a5b;
 
   --font-display: 'Instrument Serif', Georgia, serif;
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
+
+  /* Where the time rail sits. Shared by the rail line and the row grid so the
+     dots cannot drift away from the line they hang on. */
+  --rail-gutter: 5rem;
+  --rail-dot: 1.25rem;
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
   body {
-    @apply bg-ink-950 text-ink-200 font-sans antialiased;
-    background-image:
-      radial-gradient(60rem 40rem at 15% -10%, rgba(124, 107, 255, 0.14), transparent 60%),
-      radial-gradient(50rem 35rem at 95% 0%, rgba(182, 229, 46, 0.08), transparent 55%);
-    background-attachment: fixed;
+    @apply bg-ink-900 text-ink-200 font-sans antialiased;
+  }
+  h1, h2, h3 {
+    @apply font-semibold tracking-[-0.025em];
   }
   ::selection {
-    @apply bg-signal-400 text-ink-950;
+    @apply bg-lilac-200 text-ink-200;
   }
   *:focus-visible {
     @apply outline-2 outline-offset-2 outline-signal-400;
+  }
+
+  /* The rail gives up some of its gutter on small screens. */
+  @media (max-width: 640px) {
+    :root {
+      --rail-gutter: 3.75rem;
+    }
   }
 }
 
 @layer components {
   .panel {
-    @apply rounded-2xl border border-ink-700/70 bg-ink-900/70 backdrop-blur-sm;
+    @apply rounded-2xl border border-ink-700 bg-ink-950;
+  }
+
+  /*
+    The dark world. Used for the voice console and the header — the places
+    where you are talking rather than reading.
+  */
+  .night {
+    background-color: var(--color-night-900);
+    background-image:
+      radial-gradient(42rem 26rem at 78% 18%, rgba(16, 122, 106, 0.85), transparent 66%),
+      radial-gradient(30rem 20rem at 2% 104%, rgba(14, 94, 82, 0.45), transparent 62%);
+    color: var(--color-cream);
+  }
+
+  /* The accent voice: a lilac italic serif for the second half of a line. */
+  .serif-accent {
+    @apply font-display italic;
+    color: var(--color-lilac-400);
+    letter-spacing: 0;
+  }
+  .serif-accent-light {
+    @apply font-display italic;
+    color: var(--color-lilac-200);
+    letter-spacing: 0;
+  }
+
+  /* Small tracked caps, as that site labels its sections. */
+  .label {
+    @apply text-[11px] font-bold uppercase leading-4 tracking-[0.14em] text-ink-400;
+  }
+  .label-light {
+    @apply text-[11px] font-bold uppercase leading-4 tracking-[0.14em];
+    color: rgba(247, 246, 232, 0.55);
   }
   .meta {
-    @apply font-mono text-[11px] uppercase tracking-[0.12em] text-ink-400;
+    @apply text-[13px] leading-5 text-ink-400;
   }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
   /* Tailwind v4 cannot @apply a custom class, so the shared button base is
-     applied to every variant via a selector list. */
+     applied to every variant via a selector list. Calls to action are pills. */
   .btn,
   .btn-primary,
+  .btn-lilac,
   .btn-ghost,
   .btn-quiet {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold
            transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40;
   }
   .btn-primary {
-    @apply bg-signal-400 text-ink-950 hover:bg-signal-300;
+    @apply bg-signal-400 text-white hover:bg-signal-500;
+  }
+  /* The hero's own button: lilac on dark, black text. */
+  .btn-lilac {
+    @apply bg-lilac-200 text-ink-200 hover:bg-lilac-100;
   }
   .btn-ghost {
-    @apply border border-ink-700 text-ink-200 hover:border-ink-600 hover:bg-ink-800;
+    @apply border border-ink-600 text-ink-200 hover:border-ink-200 hover:bg-ink-850;
   }
   .btn-quiet {
-    @apply text-ink-300 hover:bg-ink-800 hover:text-ink-200;
+    @apply text-ink-400 hover:bg-ink-850 hover:text-ink-200;
   }
+
   .field {
-    @apply w-full rounded-xl border border-ink-700 bg-ink-850 px-3 py-2 text-sm text-ink-200
-           placeholder:text-ink-400 focus:border-signal-500 focus:outline-none;
+    @apply w-full rounded-xl border border-ink-600 bg-ink-950 px-3 py-2 text-sm text-ink-200
+           placeholder:text-ink-500 focus:border-signal-400 focus:outline-none;
   }
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium;
+    @apply inline-flex items-center gap-1 rounded-md border px-1.5 py-px text-[11px] font-bold;
+  }
+
+  /*
+    The one loud card: a black edge and a hard offset shadow, for whatever is
+    waiting on an answer. Borrowed straight from the 1st-place card.
+  */
+  .card-loud {
+    @apply rounded-2xl border-2 border-ink-200 bg-ink-950;
+    box-shadow: 5px 5px 0 0 var(--color-ink-200);
+  }
+
+  /*
+    The time rail. The line is drawn by the list; each row is a three-column
+    grid of [time | dot | body] measured from the same two variables, so the
+    dots always sit on the line.
+  */
+  .rail {
+    position: relative;
+  }
+  .rail::before {
+    content: '';
+    position: absolute;
+    top: 0.75rem;
+    bottom: 0.75rem;
+    left: calc(var(--rail-gutter) + var(--rail-dot) / 2);
+    width: 1px;
+    transform: translateX(-0.5px);
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      var(--color-ink-600) 1.5rem,
+      var(--color-ink-600) calc(100% - 1.5rem),
+      transparent
+    );
+  }
+  .rail-row {
+    display: grid;
+    grid-template-columns: var(--rail-gutter) var(--rail-dot) minmax(0, 1fr);
+    align-items: start;
   }
 }
 
-/* The listening orb: a slow double pulse, the visual heartbeat of the product. */
+/* The listening orb: a slow double pulse, the one piece of ambient motion in
+   the product, and it only runs while the microphone is actually open. */
 @keyframes orb-pulse {
-  0%, 100% { transform: scale(1); opacity: 0.55; }
-  50% { transform: scale(1.35); opacity: 0; }
+  0%, 100% { transform: scale(1); opacity: 0.45; }
+  50% { transform: scale(1.45); opacity: 0; }
 }
 .orb-ring {
-  animation: orb-pulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: orb-pulse 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
-.orb-ring-delayed {
-  animation: orb-pulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) 0.8s infinite;
-}
-
-@keyframes bar-dance {
-  0%, 100% { transform: scaleY(0.25); }
-  50% { transform: scaleY(1); }
-}
-.bar {
-  animation: bar-dance 0.9s ease-in-out infinite;
-  transform-origin: center;
+.orb-ring-delay {
+  animation-delay: 0.9s;
 }
 
+/* "Now" on the rail breathes very slightly so the eye finds the present. */
+@keyframes now-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(247, 154, 62, 0.55); }
+  50% { box-shadow: 0 0 0 6px rgba(247, 154, 62, 0); }
+}
+.now-dot {
+  animation: now-glow 3s ease-out infinite;
+}
+
+/* Reserved for things that appear in answer to something the user did. */
 @keyframes rise {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .rise {
-  animation: rise 0.28s ease-out both;
+  animation: rise 0.24s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .orb-ring, .orb-ring-delayed, .bar, .rise {
+  .orb-ring, .now-dot, .rise {
     animation: none !important;
   }
 }

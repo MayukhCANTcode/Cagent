@@ -44,7 +44,7 @@ export default function EmailDraftCard({ initialDraft, onToast, onDiscard, stand
       {standalone && (
         <div className="flex items-center gap-2">
           <MailIcon size={18} className="text-sky-cool" />
-          <h2 className="font-display text-xl text-ink-200">Email Draft</h2>
+          <h2 className="text-lg font-semibold text-ink-200">Email Draft</h2>
           <span className="meta ml-auto">Dictate or type your message</span>
         </div>
       )}

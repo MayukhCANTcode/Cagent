@@ -212,7 +212,7 @@ export function useDictationDetector() {
       pasting.current = false;
       return;
     }
-    if (delta >= 6) setSource('dictation');
+    if (delta >= 2) setSource('dictation');
     else if (delta > 0 && source !== 'dictation') setSource('typing');
     if (value.length === 0) setSource(null);
   }, [source]);

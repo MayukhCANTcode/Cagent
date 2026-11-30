@@ -64,7 +64,7 @@ export default function Settings({ user, onUserChange, onToast }) {
         <div className="flex items-start gap-3">
           <CalendarIcon size={20} className="mt-0.5 text-sky-cool" />
           <div className="flex-1">
-            <h3 className="font-display text-xl text-ink-200">Google Account (Calendar & Gmail)</h3>
+            <h3 className="text-lg font-semibold text-ink-200">Google Account (Calendar & Gmail)</h3>
             {!calendar ? (
               <p className="mt-1 text-sm text-ink-400">Checking…</p>
             ) : !calendar.available ? (
@@ -122,7 +122,7 @@ export default function Settings({ user, onUserChange, onToast }) {
         <div className="flex items-start gap-3">
           <BellIcon size={20} className="mt-0.5 text-signal-400" />
           <div className="flex-1">
-            <h3 className="font-display text-xl text-ink-200">Notifications</h3>
+            <h3 className="text-lg font-semibold text-ink-200">Notifications</h3>
             <p className="mt-1 text-sm text-ink-400">
               {permission === 'granted'
                 ? 'Browser notifications are on. Reminders fire while a tab is open.'
@@ -144,7 +144,7 @@ export default function Settings({ user, onUserChange, onToast }) {
       </section>
 
       <section className="panel p-5">
-        <h3 className="font-display text-xl text-ink-200">When you study</h3>
+        <h3 className="text-lg font-semibold text-ink-200">When you study</h3>
         <p className="mt-1 text-sm text-ink-400">
           The revision planner only schedules inside these windows, and never on top of something
           already in your planner.
@@ -156,14 +156,14 @@ export default function Settings({ user, onUserChange, onToast }) {
               <span className="meta w-16">Window {i + 1}</span>
               <input
                 type="time"
-                className="field w-auto font-mono text-xs"
+                className="field w-auto text-[13px]"
                 value={window.start}
                 onChange={(e) => setWindow(i, 'start', e.target.value)}
               />
               <span className="text-ink-400">to</span>
               <input
                 type="time"
-                className="field w-auto font-mono text-xs"
+                className="field w-auto text-[13px]"
                 value={window.end}
                 onChange={(e) => setWindow(i, 'end', e.target.value)}
               />
@@ -194,7 +194,7 @@ export default function Settings({ user, onUserChange, onToast }) {
             <span className="meta">Class hours</span>
             <input
               type="time"
-              className="field w-auto font-mono text-xs"
+              className="field w-auto text-[13px]"
               value={prefs.classHours.start}
               onChange={(e) =>
                 setPrefs((p) => ({ ...p, classHours: { ...p.classHours, start: e.target.value } }))
@@ -202,7 +202,7 @@ export default function Settings({ user, onUserChange, onToast }) {
             />
             <input
               type="time"
-              className="field w-auto font-mono text-xs"
+              className="field w-auto text-[13px]"
               value={prefs.classHours.end}
               onChange={(e) =>
                 setPrefs((p) => ({ ...p, classHours: { ...p.classHours, end: e.target.value } }))
@@ -214,7 +214,7 @@ export default function Settings({ user, onUserChange, onToast }) {
             <input
               type="number"
               min="0"
-              className="field w-24 font-mono text-xs"
+              className="field w-24 text-[13px]"
               value={prefs.defaultReminderLeadMinutes}
               onChange={(e) =>
                 setPrefs((p) => ({ ...p, defaultReminderLeadMinutes: Number(e.target.value) }))
@@ -229,7 +229,7 @@ export default function Settings({ user, onUserChange, onToast }) {
       </section>
 
       <section className="panel p-5">
-        <h3 className="font-display text-xl text-ink-200">Account</h3>
+        <h3 className="text-lg font-semibold text-ink-200">Account</h3>
         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
           <div><dt className="meta">Name</dt><dd className="text-ink-200">{user.name}</dd></div>
           <div><dt className="meta">Email</dt><dd className="text-ink-200">{user.email}</dd></div>

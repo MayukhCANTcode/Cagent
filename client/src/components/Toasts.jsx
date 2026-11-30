@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckIcon, AlertIcon, BellIcon, XIcon } from './Icons';
 
 const TONE = {
-  success: { cls: 'border-signal-400/40 text-signal-300', Icon: CheckIcon },
-  error: { cls: 'border-ember-500/40 text-ember-400', Icon: AlertIcon },
-  reminder: { cls: 'border-violet-400/40 text-violet-400', Icon: BellIcon },
-  info: { cls: 'border-ink-600 text-ink-200', Icon: CheckIcon },
+  success: { cls: 'border-mint-400 text-mint-400', Icon: CheckIcon },
+  error: { cls: 'border-ember-400 text-ember-400', Icon: AlertIcon },
+  // Orange is the colour of "now" everywhere else, which is exactly what a
+  // reminder is.
+  reminder: { cls: 'border-flare-400 text-flare-400', Icon: BellIcon },
+  info: { cls: 'border-ink-200 text-ink-300', Icon: CheckIcon },
 };
 
 export function useToasts() {
@@ -48,8 +50,8 @@ function Toast({ toast, onDismiss }) {
 
   return (
     <div
-      className={`rise pointer-events-auto flex items-start gap-3 rounded-xl border bg-ink-850/95 px-4 py-3
-                  text-sm shadow-lg shadow-black/40 backdrop-blur ${cls}`}
+      className={`rise pointer-events-auto flex items-start gap-3 rounded-xl border-2 border-ink-200
+                  bg-white px-4 py-3 text-sm shadow-[4px_4px_0_0_var(--color-ink-200)] ${cls}`}
     >
       <Icon size={16} className="mt-0.5 shrink-0" />
       <p className="flex-1 text-ink-200">{toast.message}</p>

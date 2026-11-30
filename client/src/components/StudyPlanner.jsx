@@ -62,7 +62,7 @@ export default function StudyPlanner({ zone, onApplied, onError }) {
         <div className="flex items-center gap-3">
           <BookIcon size={20} className="text-violet-400" />
           <div>
-            <h3 className="font-display text-xl text-ink-200">Revision plan</h3>
+            <h3 className="text-lg font-semibold text-ink-200">Revision plan</h3>
             <p className="text-sm text-ink-400">{plan?.message}</p>
           </div>
         </div>
@@ -98,24 +98,28 @@ export default function StudyPlanner({ zone, onApplied, onError }) {
       ) : (
         <ol className="divide-y divide-ink-800">
           {byDay.map(([day, sessions]) => (
-            <li key={day} className="flex gap-4 px-5 py-4">
-              <div className="w-20 shrink-0">
-                <p className="font-mono text-xs text-ink-400">
+            <li key={day} className="flex gap-5 px-5 py-4">
+              {/* A little road sign for each day, after the hackathon site's
+                  platform boards. */}
+              <div className="w-14 shrink-0 overflow-hidden rounded-lg border-2 border-ink-200 bg-sun-400 text-center">
+                <p className="border-b-2 border-ink-200 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-ink-200">
                   {DateTime.fromISO(day, { zone }).toFormat('ccc')}
                 </p>
-                <p className="font-display text-2xl text-ink-200">
+                <p className="tabular py-1 text-[1.75rem] font-extrabold leading-none text-ink-200">
                   {DateTime.fromISO(day, { zone }).toFormat('d')}
                 </p>
               </div>
-              <ul className="min-w-0 flex-1 space-y-2">
+              <ul className="min-w-0 flex-1 border-l border-ink-800 pl-5">
                 {sessions.map((session, i) => (
                   <li
                     key={i}
-                    className="flex items-center gap-3 rounded-lg border border-ink-800 bg-ink-900/50 px-3 py-2"
+                    className="relative flex items-baseline gap-3 rounded-md py-1.5 pl-3 pr-2
+                               transition-colors hover:bg-ink-900
+                               before:absolute before:left-[-21px] before:top-[13px] before:size-[5px]
+                               before:rounded-full before:bg-violet-500 before:content-['']"
                   >
-                    <span className="font-mono text-xs text-violet-400">
-                      {DateTime.fromISO(session.startAt, { zone }).toFormat('HH:mm')}–
-                      {DateTime.fromISO(session.endAt, { zone }).toFormat('HH:mm')}
+                    <span className="tabular shrink-0 text-[13px] font-semibold text-violet-400">
+                      {DateTime.fromISO(session.startAt, { zone }).toFormat('HH:mm')}
                     </span>
                     <span className="min-w-0 truncate text-sm text-ink-200">{session.title}</span>
                   </li>

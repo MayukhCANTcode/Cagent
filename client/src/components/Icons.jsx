@@ -99,34 +99,10 @@ export const MailIcon = (p) => (
   </Svg>
 );
 
-export const BrandMark = ({ size = 30 }) => (
-  <svg
-    viewBox="0 0 32 32"
-    width={size}
-    height={size}
-    fill="none"
-    aria-hidden="true"
-    className="shrink-0"
-  >
-    <defs>
-      <linearGradient id="cb-bg" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#1c2230" />
-        <stop offset="100%" stopColor="#0c0e13" />
-      </linearGradient>
-      <linearGradient id="cb-accent" x1="6" y1="6" x2="26" y2="26" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#cdf45c" />
-        <stop offset="100%" stopColor="#9d8dff" />
-      </linearGradient>
-    </defs>
-    <rect x="1.5" y="1.5" width="29" height="29" rx="8.5" fill="url(#cb-bg)" stroke="url(#cb-accent)" strokeWidth="1.5" />
-    {/* Calendar top tabs */}
-    <path d="M11 6.5v3M21 6.5v3" stroke="#8b94a6" strokeWidth="1.6" strokeLinecap="round" />
-    {/* Voice waveform bars inside */}
-    <path d="M9.5 16v4" stroke="#9d8dff" strokeWidth="2.2" strokeLinecap="round" />
-    <path d="M14 12.5v10" stroke="#cdf45c" strokeWidth="2.2" strokeLinecap="round" />
-    <path d="M18.5 14.5v6.5" stroke="#cdf45c" strokeWidth="2.2" strokeLinecap="round" />
-    <path d="M22.5 16.5v3" stroke="#5ec8f0" strokeWidth="2.2" strokeLinecap="round" />
-    {/* AI spark dot */}
-    <circle cx="24.5" cy="9.5" r="1.8" fill="#cdf45c" />
-  </svg>
-);
+/*
+  There is no brand glyph. The identity is the wordmark — "Cagent" set
+  extrabold and tightly tracked, with a lilac full stop — written directly
+  into the header and the sign-in page. A rounded-square tile with an
+  abstract mark inside is the house style of every generated AI product, and
+  the site this design follows does not use one either.
+*/

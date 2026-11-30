@@ -5,9 +5,7 @@ import { useSpeechRecognition, useSpeechSynthesis, useDictationDetector } from '
 const EXAMPLES = [
   'My DBMS assignment is due this Friday',
   'Placement interview tomorrow at 10 am',
-  'Three exams next week — DBMS Monday, OS Wednesday, CN Friday',
   'What are my priorities for today?',
-  'I finished the mini project report',
 ];
 
 export default function VoiceConsole({
@@ -35,7 +33,7 @@ export default function VoiceConsole({
   };
 
   const speech = useSpeechRecognition({
-    silenceMs: 1400,
+    silenceMs: 1100,
     onFinal: (transcript) => {
       if (voiceSessionRef.current) {
         setText('');
@@ -61,7 +59,7 @@ export default function VoiceConsole({
         setText('');
         dictation.reset();
         onSubmit(value, { fromVoice: false });
-      }, 1200);
+      }, 900);
     }
     return () => {
       if (dictationTimerRef.current) clearTimeout(dictationTimerRef.current);
@@ -133,46 +131,33 @@ export default function VoiceConsole({
   const activeAgent = voiceSession || live || tts.speaking;
 
   const statusText = live
-    ? 'Listening — speak naturally, pause when done'
+    ? 'Listening. Pause when you finish and it sends itself.'
     : tts.speaking
-      ? 'Asking you…'
+      ? 'Speaking'
       : busy
-        ? 'Adding to your planner…'
+        ? 'Working out what that means'
         : voiceSession
-          ? 'Voice agent active'
-          : 'Speak with mic, dictate with Wispr Flow, or type & press Enter';
+          ? 'Voice ready'
+          : 'Press the mic, dictate, or type and hit Enter';
 
   return (
-    <section className="panel relative overflow-hidden p-5 sm:p-6">
-      <div
-        className={`pointer-events-none absolute inset-x-0 top-0 h-px transition-opacity ${
-          live || tts.speaking || busy ? 'bg-signal-400 opacity-100' : 'opacity-0'
-        }`}
-      />
+    <section className="night relative overflow-hidden rounded-2xl p-5 sm:p-7">
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <span className="label-light">Say it, don’t type it</span>
+        {dictation.source === 'dictation' && !live && (
+          <span className="chip border-lilac-200/40 bg-lilac-200/15 text-lilac-200">Wispr Flow</span>
+        )}
+        {degraded && (
+          <span className="chip border-flare-400/40 bg-flare-400/15 text-flare-400">
+            Offline parser
+          </span>
+        )}
+      </div>
 
-      <div className="flex items-start gap-4 sm:gap-5">
+      <div className="flex items-start gap-5 sm:gap-6">
         <MicButton live={activeAgent} onClick={toggleMic} supported={speech.supported} />
 
         <div className="min-w-0 flex-1">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="meta">{statusText}</span>
-            {activeAgent && (
-              <span className="chip border-signal-400/40 bg-signal-400/10 text-signal-400">
-                Auto-add voice
-              </span>
-            )}
-            {dictation.source === 'dictation' && !live && (
-              <span className="chip border-violet-400/40 bg-violet-500/10 text-violet-400">
-                Wispr Flow auto-send
-              </span>
-            )}
-            {degraded && (
-              <span className="chip border-ember-500/40 bg-ember-500/10 text-ember-400">
-                Offline parser
-              </span>
-            )}
-          </div>
-
           <textarea
             ref={textareaRef}
             value={live ? `${text}${text ? ' ' : ''}${speech.interim}`.trimStart() : text}
@@ -185,21 +170,53 @@ export default function VoiceConsole({
             rows={2}
             autoFocus
             spellCheck={false}
-            placeholder={
-              live
-                ? 'Listening… pause when finished'
-                : 'Click the mic and speak — it adds directly'
-            }
-            className="w-full resize-none bg-transparent font-display text-2xl leading-snug text-ink-200
-                       placeholder:text-ink-600 focus:outline-none sm:text-3xl"
+            placeholder={live ? 'Listening — pause when you finish' : 'Say what’s due.'}
+            className="w-full resize-none bg-transparent pt-1 text-[1.625rem] font-bold leading-[1.15]
+                       tracking-[-0.03em] text-cream placeholder:text-cream/35 focus:outline-none
+                       sm:text-[3.25rem]"
           />
 
+          {/* The composer's own baseline: it lights up while the mic is open. */}
+          <div
+            className={`h-px w-full transition-colors duration-300 ${
+              live || tts.speaking || busy ? 'bg-lilac-200' : 'bg-cream/20'
+            }`}
+          />
+
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            {live && <Waveform />}
+            <span className={`text-[13px] ${activeAgent ? 'text-lilac-200' : 'text-cream/60'}`}>
+              {statusText}
+            </span>
+
+            {activeAgent ? (
+              <button
+                type="button"
+                className="ml-auto text-[13px] text-cream/60 underline-offset-4 hover:text-cream hover:underline"
+                onClick={toggleMic}
+              >
+                Stop listening
+              </button>
+            ) : (
+              text.trim() && (
+                <button type="button" className="btn-lilac ml-auto" onClick={submit} disabled={busy}>
+                  {busy ? 'Reading' : 'Add it'}
+                </button>
+              )
+            )}
+          </div>
+
           {conversation.length > 0 && (
-            <div className="mt-2 space-y-1.5 rounded-xl border border-ink-800 bg-ink-900/60 px-3.5 py-2.5 text-sm">
+            <div className="rise mt-4 space-y-2 rounded-xl border border-cream/15 bg-cream/[0.06] px-4 py-3">
               {conversation.slice(-4).map((turn, idx) => (
-                <p key={idx} className={turn.role === 'user' ? 'text-ink-300' : 'text-signal-400'}>
-                  <span className="font-mono text-xs uppercase opacity-70">
-                    {turn.role === 'user' ? 'You: ' : 'Buddy: '}
+                <p
+                  key={idx}
+                  className={`text-sm leading-6 ${
+                    turn.role === 'user' ? 'text-cream/80' : 'text-lilac-200'
+                  }`}
+                >
+                  <span className="mr-1.5 text-[13px] text-cream/45">
+                    {turn.role === 'user' ? 'You' : 'Cagent'}
                   </span>
                   {turn.text}
                 </p>
@@ -208,7 +225,7 @@ export default function VoiceConsole({
                 {canSkipTime && onSkipTime && (
                   <button
                     type="button"
-                    className="btn-ghost px-2.5 py-1 text-xs"
+                    className="inline-flex items-center justify-center rounded-full border border-cream/25 bg-cream/[0.08] px-3 py-1 text-xs font-semibold text-cream transition-colors hover:border-lilac-200 hover:bg-lilac-200/15 disabled:opacity-40"
                     onClick={() => {
                       setSession(false);
                       tts.stopSpeaking();
@@ -217,12 +234,12 @@ export default function VoiceConsole({
                     }}
                     disabled={busy}
                   >
-                    No specific time (use default)
+                    Add without a time
                   </button>
                 )}
                 <button
                   type="button"
-                  className="btn-quiet px-2 py-1 text-xs"
+                  className="inline-flex items-center justify-center rounded-full px-2.5 py-1 text-xs font-medium text-cream/65 transition-colors hover:text-cream"
                   onClick={() => {
                     setSession(false);
                     tts.stopSpeaking();
@@ -236,49 +253,43 @@ export default function VoiceConsole({
             </div>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              {live ? (
-                <Waveform />
-              ) : (
-                <span className="meta">Auto-adds on voice pause · Enter to send · / to focus</span>
-              )}
-            </div>
-            {activeAgent && (
-              <button type="button" className="btn-quiet" onClick={toggleMic}>
-                Stop voice
-              </button>
-            )}
-          </div>
-
-          {speech.error && <p className="mt-2 text-sm text-ember-400">{speech.error}</p>}
+          {speech.error && <p className="mt-3 text-sm text-flare-400">{speech.error}</p>}
           {!speech.supported && (
-            <p className="mt-2 text-xs text-ink-400">
-              This browser has no built-in speech input. Use Wispr Flow (or any dictation tool) —
-              it types straight into the box above and auto-sends.
+            <p className="mt-3 text-[13px] text-cream/60">
+              This browser has no built-in speech input. Dictate with Wispr Flow instead — it types
+              into the box above and sends itself.
             </p>
           )}
-        </div>
-      </div>
 
-      <div className="mt-5 flex flex-wrap gap-2 border-t border-ink-800 pt-4">
-        {EXAMPLES.map((example) => (
-          <button
-            key={example}
-            type="button"
-            onClick={() => onSubmit(example, { fromVoice: false })}
-            disabled={busy}
-            className="rounded-full border border-ink-700 px-3 py-1 text-xs text-ink-300
-                       transition-colors hover:border-signal-500 hover:text-signal-300 disabled:opacity-50"
-          >
-            {example}
-          </button>
-        ))}
+          {/* On a phone these would wrap into a thicket, so they scroll
+              sideways instead. */}
+          <div className="-mx-4 mt-5 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+            <span className="shrink-0 text-[13px] italic text-cream/45 font-display">try</span>
+            {EXAMPLES.map((example) => (
+              <button
+                key={example}
+                type="button"
+                onClick={() => onSubmit(example, { fromVoice: false })}
+                disabled={busy}
+                className="shrink-0 whitespace-nowrap rounded-full border border-cream/20 px-3 py-1
+                           text-[13px] text-cream/70 transition-colors hover:border-lilac-200
+                           hover:text-lilac-200 disabled:opacity-50"
+              >
+                {example}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );
 }
 
+/**
+ * The one piece of boldness on the page. It is large because speaking is the
+ * product, and it is the only element allowed to move on its own — and only
+ * while the microphone is genuinely open.
+ */
 function MicButton({ live, onClick, supported }) {
   return (
     <button
@@ -287,32 +298,32 @@ function MicButton({ live, onClick, supported }) {
       disabled={!supported}
       aria-pressed={live}
       aria-label={live ? 'Stop voice agent' : 'Start hands-free voice agent'}
-      className={`relative grid size-14 shrink-0 place-items-center rounded-full transition-colors sm:size-16 ${
+      className={`relative grid size-16 shrink-0 place-items-center rounded-full transition-all duration-300 sm:size-[4.5rem] ${
         live
-          ? 'bg-signal-400 text-ink-950'
-          : 'border border-ink-700 text-ink-200 hover:border-signal-500 hover:text-signal-300 disabled:opacity-40'
+          ? 'bg-lilac-200 text-ink-200 shadow-[0_12px_36px_-8px_rgba(227,208,251,0.55)]'
+          : 'border border-cream/25 bg-cream/[0.07] text-lilac-200 hover:border-lilac-200 hover:bg-lilac-200/15 disabled:opacity-40'
       }`}
     >
       {live && (
         <>
-          <span className="orb-ring absolute inset-0 rounded-full bg-signal-400" />
-          <span className="orb-ring orb-ring-delay absolute inset-0 rounded-full bg-signal-400" />
+          <span className="orb-ring absolute inset-0 rounded-full bg-lilac-200" />
+          <span className="orb-ring orb-ring-delay absolute inset-0 rounded-full bg-lilac-200" />
         </>
       )}
-      <span className="relative">{live ? <StopIcon size={20} /> : <MicIcon size={24} />}</span>
+      <span className="relative">{live ? <StopIcon size={22} /> : <MicIcon size={26} />}</span>
     </button>
   );
 }
 
 function Waveform() {
   return (
-    <div className="flex h-4 items-center gap-1" aria-hidden="true">
+    <div className="flex h-4 items-end gap-[3px]" aria-hidden="true">
       {[0, 1, 2, 3, 4].map((i) => (
         <span
           key={i}
-          className="w-0.5 rounded-full bg-signal-400"
+          className="w-[3px] rounded-full bg-lilac-200"
           style={{
-            height: `${6 + ((i * 5) % 10)}px`,
+            height: `${7 + ((i * 5) % 9)}px`,
             animation: `orb-pulse 900ms ${i * 110}ms ease-in-out infinite`,
           }}
         />

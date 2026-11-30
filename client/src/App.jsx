@@ -9,9 +9,25 @@ import Digest from './components/Digest';
 import StudyPlanner from './components/StudyPlanner';
 import Settings from './components/Settings';
 import TaskCard from './components/TaskCard';
-import { CATEGORY_STYLE } from './lib/format';
-import { SparkIcon, BookIcon, SettingsIcon, CalendarIcon, MailIcon, BrandMark } from './components/Icons';
+import { CATEGORY_STYLE, dayHeading, groupByDay } from './lib/format';
+import DayMarker from './components/RailMarker';
+import { SparkIcon, BookIcon, SettingsIcon, CalendarIcon, MailIcon } from './components/Icons';
 import EmailDraftCard from './components/EmailDraftCard';
+
+const EXPLICIT_TIME_RE =
+  /\b\d{1,2}(?::\d{2})\b|\b\d{1,2}\s*(?:am|pm)\b|\b(?:noon|midnight|morning|afternoon|evening)\b/i;
+
+const SKIP_TIME_OR_CONFIRM_RE =
+  /\b(all day|no (?:due )?time|without(?: the| a)? time|skip(?: the time)?|any ?time|doesn'?t matter|does not matter|don'?t know|idk|not sure|no idea|end of day|eod|default(?: time)?|just add(?: it)?|add it(?: anyway)?|save it|go ahead|confirm|yes|yep|yeah|do it|leave(?: the)? time|forget(?: the)? time|never ?mind(?: the)? time)\b/i;
+
+const CANCEL_UTTERANCE_RE =
+  /^(?:cancel|never ?mind|forget it|don'?t add(?: it)?|stop|discard|no thanks|nope)\.?$/i;
+
+function isConfirmOrSkipTimeUtterance(text) {
+  const trimmed = text.trim();
+  if (!trimmed || EXPLICIT_TIME_RE.test(trimmed)) return false;
+  return SKIP_TIME_OR_CONFIRM_RE.test(trimmed);
+}
 
 const TABS = [
   { id: 'today', label: 'Today', Icon: SparkIcon },
@@ -122,6 +138,41 @@ export default function App() {
   }, []);
 
   const interpret = async (transcript, { fromVoice = false } = {}) => {
+    const activeInteraction = pendingDraft || proposal;
+    if (activeInteraction && CANCEL_UTTERANCE_RE.test(transcript.trim())) {
+      try {
+        await api.discard(activeInteraction.interactionId);
+      } catch {
+        /* discarding is best-effort */
+      }
+      resetVoiceSession();
+      push('Cancelled.', 'info');
+      if (fromVoice) {
+        setAgentTurn({ id: `cancel-${Date.now()}`, text: 'Cancelled.', expectReply: false });
+      }
+      return;
+    }
+
+    const readyPendingOps =
+      pendingDraft?.operations?.length &&
+      pendingDraft.operations.every((op) => !op.issues?.some((i) => i.blocking));
+    const readyProposalOps =
+      proposal &&
+      !proposal.applied &&
+      proposal.operations?.length &&
+      proposal.operations.every((op) => !op.issues?.some((i) => i.blocking));
+
+    if (isConfirmOrSkipTimeUtterance(transcript)) {
+      if (readyPendingOps) {
+        await confirm(pendingDraft.operations, pendingDraft.interactionId, { fromVoice });
+        return;
+      }
+      if (readyProposalOps) {
+        await confirm(proposal.operations, proposal.interactionId, { fromVoice });
+        return;
+      }
+    }
+
     setThinking(true);
     try {
       const result = await api.interpret({
@@ -206,7 +257,7 @@ export default function App() {
     }
   };
 
-  const confirm = async (operations, interactionIdOverride) => {
+  const confirm = async (operations, interactionIdOverride, { fromVoice = false } = {}) => {
     const id = interactionIdOverride || proposal?.interactionId;
     if (!id) return;
     setSaving(true);
@@ -214,12 +265,18 @@ export default function App() {
       const { results } = await api.confirm({ interactionId: id, operations });
       const ok = results.filter((r) => r.status === 'ok').length;
       const skipped = results.filter((r) => r.status !== 'ok');
-      push(`Saved ${ok} item(s).`, 'success');
+      const title = operations?.[0]?.patch?.title || results.find((r) => r.task)?.task?.title;
+      const summary = title ? `Added ${title} to your calendar.` : `Saved ${ok} item(s).`;
+      push(summary, 'success');
       for (const s of skipped) push(s.reason || 'One change could not be applied.', 'error');
       setProposal(null);
       setPendingDraft(null);
       setConversation([]);
-      setAgentTurn(null);
+      setAgentTurn(
+        fromVoice
+          ? { id: `confirm-${id}-${Date.now()}`, text: summary, expectReply: false }
+          : null
+      );
       await refresh();
     } catch (err) {
       push(err.message, 'error');
@@ -310,7 +367,7 @@ export default function App() {
     <div className="min-h-dvh">
       <Header user={user} tab={tab} onTab={setTab} onSignOut={() => { auth.token = ''; setUser(null); }} />
 
-      <main className="mx-auto max-w-5xl space-y-5 px-4 pb-20 pt-5 sm:px-6">
+      <main className="mx-auto max-w-5xl space-y-7 px-4 pb-24 pt-6 sm:px-6">
         {tab !== 'settings' && tab !== 'email' && (
           <VoiceConsole
             onSubmit={interpret}
@@ -365,25 +422,28 @@ export default function App() {
 
 function Header({ user, tab, onTab, onSignOut }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-ink-800/80 bg-ink-950/80 backdrop-blur">
-      <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <BrandMark size={30} />
-          <span className="font-display text-xl tracking-tight text-ink-200">
-            C<span className="text-signal-400">agent</span>
-          </span>
+    <header className="night sticky top-0 z-40">
+      <div className="mx-auto flex max-w-5xl items-center gap-5 px-4 sm:px-6">
+        {/* A wordmark, not an app icon. The only device is the full stop. */}
+        <div className="py-3.5 text-[19px] font-extrabold leading-none tracking-[-0.04em] text-cream">
+          Cagent<span className="text-lilac-200">.</span>
         </div>
 
-        <nav className="ml-auto flex items-center gap-1">
+        {/* The active tab is marked where the header meets the page, so the
+            navigation reads as part of the surface below it. */}
+        <nav className="ml-auto flex items-center">
           {TABS.map(({ id, label, Icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => onTab(id)}
               aria-current={tab === id ? 'page' : undefined}
-              className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${
-                tab === id ? 'bg-ink-800 text-ink-200' : 'text-ink-400 hover:text-ink-200'
-              }`}
+              className={`relative flex items-center gap-2 px-3 py-4 text-sm font-medium transition-colors
+                after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:rounded-full after:transition-colors ${
+                  tab === id
+                    ? 'text-cream after:bg-lilac-200'
+                    : 'text-cream/55 after:bg-transparent hover:text-cream'
+                }`}
             >
               <Icon size={15} />
               <span className="hidden sm:inline">{label}</span>
@@ -394,7 +454,7 @@ function Header({ user, tab, onTab, onSignOut }) {
         <button
           type="button"
           onClick={onSignOut}
-          className="hidden text-xs text-ink-400 hover:text-ink-200 sm:block"
+          className="hidden py-3.5 text-[13px] text-cream/55 transition-colors hover:text-cream sm:block"
           title={user.email}
         >
           Sign out
@@ -423,43 +483,61 @@ function AllTasks({ tasks, zone, onToggle, onUpdate, onDelete }) {
     [tasks, filter, showDone]
   );
 
+  const days = useMemo(() => groupByDay(visible, zone), [visible, zone]);
+
   return (
-    <section className="panel p-5">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+    <section className="panel p-5 sm:p-6">
+      <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-ink-700 pb-4">
         {FILTERS.map((f) => (
           <button
             key={f}
             type="button"
             onClick={() => setFilter(f)}
-            className={`rounded-full border px-3 py-1 text-xs capitalize transition-colors ${
+            className={`rounded-full border px-3 py-1 text-[13px] transition-colors ${
               filter === f
-                ? 'border-signal-400 bg-signal-400/10 text-signal-300'
-                : 'border-ink-700 text-ink-400 hover:text-ink-200'
+                ? 'border-signal-400/60 bg-signal-400/10 text-signal-300'
+                : 'border-ink-800 text-ink-400 hover:border-ink-600 hover:text-ink-200'
             }`}
           >
-            {f === 'all' ? 'All' : CATEGORY_STYLE[f].label}
+            {f === 'all' ? 'Everything' : CATEGORY_STYLE[f].label}
           </button>
         ))}
-        <label className="ml-auto flex items-center gap-2 text-xs text-ink-400">
+        <label className="ml-auto flex items-center gap-2 text-[13px] text-ink-400">
           <input
             type="checkbox"
             checked={showDone}
             onChange={(e) => setShowDone(e.target.checked)}
-            className="accent-signal-400"
+            className="size-3.5 accent-signal-400"
           />
           Show completed
         </label>
       </div>
 
       {visible.length ? (
-        <ul className="space-y-2">
-          {visible.map((task) => (
-            <TaskCard key={task.id} task={task} zone={zone} onToggle={onToggle} onUpdate={onUpdate} onDelete={onDelete} />
+        <div className="rail">
+          {days.map(([day, items], index) => (
+            <section key={day}>
+              <DayMarker heading={dayHeading(day, zone)} count={items.length} first={index === 0} />
+              <ul>
+                {items.map((task) => (
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    zone={zone}
+                    onToggle={onToggle}
+                    onUpdate={onUpdate}
+                    onDelete={onDelete}
+                  />
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       ) : (
-        <p className="rounded-xl border border-dashed border-ink-800 px-4 py-10 text-center text-sm text-ink-400">
-          Nothing here yet. Speak a deadline and it will show up.
+        <p className="rounded-lg border border-dashed border-ink-600 px-6 py-12 text-center text-[15px] text-ink-400">
+          {filter === 'all'
+            ? 'Nothing here yet. Say a deadline out loud and it will show up.'
+            : `No ${CATEGORY_STYLE[filter].label.toLowerCase()} items.`}
         </p>
       )}
     </section>
