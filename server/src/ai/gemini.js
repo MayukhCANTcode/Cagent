@@ -56,57 +56,72 @@ export async function generateJson({
     ].map((category) => ({ category, threshold: 'BLOCK_ONLY_HIGH' })),
   };
 
+  const candidateModels = [...new Set([model, 'gemini-2.5-flash-lite', 'gemini-2.0-flash'])];
+
   let lastError;
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const res = await fetch(`${BASE}/${model}:generateContent`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-goog-api-key': config.gemini.apiKey,
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
+  for (const activeModel of candidateModels) {
+    const reqBody = activeModel.includes('2.5')
+      ? body
+      : {
+          ...body,
+          generationConfig: {
+            ...body.generationConfig,
+            thinkingConfig: undefined,
+          },
+        };
 
-      if (!res.ok) {
-        const text = await res.text().catch(() => '');
-        const retryable = res.status === 429 || res.status >= 500;
-        throw new GeminiError(`Gemini ${res.status}: ${text.slice(0, 400)}`, {
-          status: res.status,
-          retryable,
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(`${BASE}/${activeModel}:generateContent`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-goog-api-key': config.gemini.apiKey,
+          },
+          body: JSON.stringify(reqBody),
+          signal: controller.signal,
         });
+
+        if (!res.ok) {
+          const text = await res.text().catch(() => '');
+          // On 429 quota exceeded, immediately try the next fallback model instead of burning retries.
+          const retryable = res.status >= 500;
+          throw new GeminiError(`Gemini ${res.status}: ${text.slice(0, 400)}`, {
+            status: res.status,
+            retryable,
+          });
+        }
+
+        const json = await res.json();
+        const candidate = json.candidates?.[0];
+        if (!candidate) throw new GeminiError('Gemini returned no candidates', { retryable: true });
+        if (candidate.finishReason === 'MAX_TOKENS') {
+          throw new GeminiError('Gemini response truncated', { retryable: true });
+        }
+
+        const text = (candidate.content?.parts || [])
+          .map((p) => p.text || '')
+          .join('')
+          .trim();
+        if (!text) throw new GeminiError('Gemini returned empty text', { retryable: true });
+
+        return {
+          data: parseJsonLoosely(text),
+          raw: text,
+          usage: json.usageMetadata || null,
+          model: activeModel,
+        };
+      } catch (err) {
+        lastError = err;
+        const retryable =
+          err.name === 'AbortError' || err.retryable || err instanceof SyntaxError;
+        if (!retryable || attempt === attempts) break;
+        await sleep(350 * 2 ** (attempt - 1) + Math.random() * 200);
+      } finally {
+        clearTimeout(timer);
       }
-
-      const json = await res.json();
-      const candidate = json.candidates?.[0];
-      if (!candidate) throw new GeminiError('Gemini returned no candidates', { retryable: true });
-      if (candidate.finishReason === 'MAX_TOKENS') {
-        throw new GeminiError('Gemini response truncated', { retryable: true });
-      }
-
-      const text = (candidate.content?.parts || [])
-        .map((p) => p.text || '')
-        .join('')
-        .trim();
-      if (!text) throw new GeminiError('Gemini returned empty text', { retryable: true });
-
-      return {
-        data: parseJsonLoosely(text),
-        raw: text,
-        usage: json.usageMetadata || null,
-        model,
-      };
-    } catch (err) {
-      lastError = err;
-      const retryable =
-        err.name === 'AbortError' || err.retryable || err instanceof SyntaxError;
-      if (!retryable || attempt === attempts) break;
-      await sleep(350 * 2 ** (attempt - 1) + Math.random() * 200);
-    } finally {
-      clearTimeout(timer);
     }
   }
   throw lastError instanceof GeminiError

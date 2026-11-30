@@ -135,7 +135,11 @@ export default function TaskCard({
           {task.estimatedMinutes > 0 && (
             <span className="meta">{minutesLabel(task.estimatedMinutes)}</span>
           )}
-          {task.googleEventId && <span className="meta text-sky-cool/80">in Calendar</span>}
+          {task.googleEventId && (
+            <span className="chip border-sky-cool/40 bg-sky-cool/10 text-sky-cool">
+              Google Calendar
+            </span>
+          )}
         </div>
 
         {editingTime && (

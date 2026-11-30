@@ -8,9 +8,11 @@ const required = (key, fallback) => {
   return v;
 };
 
+const renderUrl = process.env.RENDER_EXTERNAL_URL?.replace(/\/$/, '');
+
 export const config = {
   port: Number(process.env.PORT || 4100),
-  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  clientOrigin: process.env.CLIENT_ORIGIN || renderUrl || 'http://localhost:5173',
   jwtSecret: required('JWT_SECRET', 'campusbuddy-dev-secret'),
   mongoUri: required('MONGODB_URI', 'mongodb://127.0.0.1:27017/campusbuddy'),
   gemini: {
@@ -25,7 +27,9 @@ export const config = {
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
     redirectUri:
       process.env.GOOGLE_REDIRECT_URI ||
-      'http://localhost:4100/api/calendar/callback',
+      (renderUrl
+        ? `${renderUrl}/api/calendar/callback`
+        : 'http://localhost:4100/api/calendar/callback'),
     get enabled() {
       return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
     },

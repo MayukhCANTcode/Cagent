@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cagent — Idea & Product Deck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cream: #f7f6e8;
+      --paper: #fcfbf3;
+      --ink: #161a1d;
+      --ink-muted: #525860;
+      --ink-soft: #7b828c;
+      --night: #0f1216;
+      --night-card: #171c22;
+      --signal: #107a6a;
+      --signal-bright: #22c55e;
+      --lilac: #e3d0fb;
+      --lilac-deep: #7c3aed;
+      --border: #e3e0ce;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: #1b1f24;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .deck {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      padding: 28px 0;
+    }
+
+    .slide {
+      width: 1280px;
+      height: 720px;
+      background: var(--cream);
+      position: relative;
+      overflow: hidden;
+      padding: 56px 68px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .slide.night {
+      background-color: var(--night);
+      background-image:
+        radial-gradient(48rem 28rem at 85% 15%, rgba(16, 122, 106, 0.55), transparent 65%),
+        radial-gradient(32rem 22rem at 5% 100%, rgba(14, 94, 82, 0.35), transparent 60%);
+      color: var(--cream);
+    }
+
+    /* Header & Footer Chrome */
+    .slide-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+    .slide.night .slide-top { color: rgba(247, 246, 232, 0.52); }
+
+    .slide-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--ink-soft);
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+    .slide.night .slide-foot {
+      color: rgba(247, 246, 232, 0.45);
+      border-top-color: rgba(247, 246, 232, 0.14);
+    }
+
+    .serif { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; }
+    .italic { font-style: italic; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    .accent-lilac { color: var(--lilac); }
+    .accent-signal { color: var(--signal); }
+    .accent-green { color: var(--signal-bright); }
+
+    h1.hero {
+      font-size: 68px;
+      font-weight: 800;
+      line-height: 0.96;
+      letter-spacing: -0.04em;
+    }
+    h2.title {
+      font-size: 40px;
+      font-weight: 800;
+      line-height: 1.06;
+      letter-spacing: -0.03em;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      font-size: 17px;
+      line-height: 1.5;
+      color: var(--ink-muted);
+      max-width: 66ch;
+    }
+    .slide.night .subtitle { color: rgba(247, 246, 232, 0.72); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+    .grid-asym { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px; align-items: center; }
+
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+    }
+    .slide.night .card {
+      background: rgba(255, 255, 255, 0.045);
+      border-color: rgba(247, 246, 232, 0.14);
+    }
+
+    .card-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--signal);
+      margin-bottom: 8px;
+    }
+    .slide.night .card-kicker { color: var(--lilac); }
+
+    .card h3 {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+    .card p, .card li {
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--ink-muted);
+    }
+    .slide.night .card p, .slide.night .card li { color: rgba(247, 246, 232, 0.72); }
+
+    .big-num {
+      font-size: 46px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      color: var(--signal);
+      margin-bottom: 8px;
+    }
+    .slide.night .big-num { color: var(--lilac); }
+
+    .pill {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--paper);
+      color: var(--ink);
+    }
+    .slide.night .pill {
+      border-color: rgba(227, 208, 251, 0.35);
+      background: rgba(227, 208, 251, 0.1);
+      color: var(--lilac);
+    }
+
+    .quote-box {
+      border-left: 3px solid var(--lilac);
+      padding-left: 20px;
+      margin: 14px 0;
+    }
+
+    .flow-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .flow-step:last-child { border-bottom: none; }
+    .flow-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      background: var(--signal);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .arch-row {
+      display: grid;
+      grid-template-columns: 1fr 28px 1fr 28px 1fr;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .arch-arrow {
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      color: var(--signal);
+      font-weight: 700;
+    }
+
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    ul.clean li { position: relative; padding-left: 16px; }
+    ul.clean li::before {
+      content: '–';
+      position: absolute;
+      left: 0;
+      color: var(--signal);
+      font-weight: 700;
+    }
+
+    @media print {
+      body { background: none; }
+      .deck { padding: 0; gap: 0; }
+      .slide { box-shadow: none; margin: 0; }
+      @page { size: 1280px 720px; margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+
+    <!-- SLIDE 1: COVER -->
+    <section class="slide night">
+      <div class="slide-top">
+        <span style="display:flex; align-items:center; gap:10px; color:#f7f6e8; font-size:15px; letter-spacing:-0.02em; text-transform:none;">
+          <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
+            <rect width="32" height="32" rx="8" fill="#107a6a"/>
+            <path d="M10 16a6 6 0 0 1 10.5-4M22 16a6 6 0 0 1-10.5 4" stroke="#f7f6e8" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="16" cy="16" r="2.2" fill="#e3d0fb"/>
+          </svg>
+          <strong>C<span style="color:#22c55e;">agent</span></strong>
+        </span>
+        <span>Idea &amp; Product Deck • Nov 2026</span>
+      </div>
+
+      <div class="grid-asym">
+        <div>
+          <h1 class="hero">
+            Your college runs<br/>
+            on deadlines.<br/>
+            <span class="serif italic accent-lilac" style="font-weight:400; letter-spacing:0;">Just say them.</span>
+          </h1>
+          <p class="subtitle" style="margin-top:24px;">
+            A voice-first student planner that listens in real time, asks only for what’s missing, and writes directly to your planner, Google Calendar, and Gmail Drafts.
+          </p>
+          <div style="display:flex; gap:10px; margin-top:28px; flex-wrap:wrap;">
+            <span class="pill">Gemini 2.5 Flash</span>
+            <span class="pill">Google Calendar API</span>
+            <span class="pill">Gmail Drafts API</span>
+            <span class="pill">React + Express + MongoDB</span>
+          </div>
+        </div>
+
+        <div class="card" style="padding:28px;">
+          <div class="card-kicker">Live Voice Loop</div>
+          <p class="serif italic" style="font-size:26px; line-height:1.22; color:#e3d0fb; margin-bottom:16px;">
+            “I have a DBMS assignment due tomorrow”
+          </p>
+          <div class="quote-box" style="margin-bottom:16px;">
+            <div style="font-size:12px; color:rgba(247,246,232,0.55); margin-bottom:4px;">Cagent asks aloud</div>
+            <div style="font-size:15px; color:#f7f6e8; font-weight:600;">What time is “DBMS assignment” due?</div>
+          </div>
+          <p style="font-size:14px; color:#22c55e; font-weight:600; margin-bottom:16px;">
+            → “Just add it without the time”
+          </p>
+          <div style="border-top:1px solid rgba(247,246,232,0.14); padding-top:14px; display:flex; justify-content:space-between; font-size:13px; color:rgba(247,246,232,0.7);">
+            <span>✓ Saved as 11:59 pm deadline</span>
+            <span>✓ Synced to Google Calendar</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Mayukh Das • Scaler School of Technology</span>
+        <span class="mono">github.com/MayukhCANTcode/Cagent</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: PROBLEM -->
+    <section class="slide">
+      <div class="slide-top">
+        <span>01 / The Problem</span>
+        <span>Cagent</span>
+      </div>
+
+      <div>
+        <h2 class="title">Students don’t lack calendars.<br/><span class="serif italic accent-signal" style="font-weight:400;">They lack zero-friction capture.</span></h2>
+        <p class="subtitle">Deadlines arrive mid-conversation, in class, or on WhatsApp. Standard calendar apps demand 6–8 taps per item — so students skip logging them until it’s too late.</p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-kicker">01 • High Capture Friction</div>
+          <h3>Too many taps between classes</h3>
+          <p>Opening a calendar, picking a date, setting a time, choosing a category, and adding reminders takes 30–45 seconds per task. Between lectures, nobody does it.</p>
+        </div>
+        <div class="card">
+          <div class="card-kicker">02 • Scattered Tools</div>
+          <h3>Chatbots don’t own your schedule</h3>
+          <p>General AI chats answer once and forget. They don’t hold your open tasks, check for conflicts, schedule revision blocks, or save Gmail drafts in one place.</p>
+        </div>
+        <div class="card">
+          <div class="card-kicker">03 • Silent Ambiguity</div>
+          <h3>Vague inputs cause missed reminders</h3>
+          <p>Saying “assignment due tomorrow” without a time either gets rejected or silently saved at midnight — breaking timely reminders before the actual cutoff.</p>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Problem</span>
+        <span>02 / 08</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: SOLUTION (WHAT WE ACTUALLY BUILT) -->
+    <section class="slide">
+      <div class="slide-top">
+        <span>02 / The Solution</span>
+        <span>Cagent</span>
+      </div>
+
+      <div>
+        <h2 class="title">Speak once. <span class="serif italic accent-signal" style="font-weight:400;">Cagent handles the rest.</span></h2>
+        <p class="subtitle">Every feature below is live in the repository — built for hands-free capture, fast follow-ups, and real Google Workspace execution.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="flow-step">
+            <div class="flow-num">1</div>
+            <div>
+              <h3 style="font-size:16px; margin-bottom:3px;">Hands-Free Voice &amp; OS Dictation</h3>
+              <p>Uses Web SpeechRecognition + Wispr Flow input-delta detection (<span class="mono">useVoice.js</span>) to auto-send on pause — no Enter key or “Interpret” click required.</p>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-num">2</div>
+            <div>
+              <h3 style="font-size:16px; margin-bottom:3px;">Clarify-First Conversational Loop</h3>
+              <p>Missing a time? Cagent speaks one short question via TTS and re-opens the mic. Saying <em>“Just add it without the time”</em> commits immediately.</p>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-num">3</div>
+            <div>
+              <h3 style="font-size:16px; margin-bottom:3px;">AI Revision &amp; Email Drafts</h3>
+              <p>Auto-generates study blocks around upcoming deadlines (<span class="mono">StudyPlanner</span>) and composes ready-to-save <strong>Gmail Drafts</strong> from a voice prompt.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="background: var(--night); color: var(--cream); border-color: transparent;">
+          <div class="card-kicker">Built &amp; Verified in Code</div>
+          <h3 style="color: var(--cream); margin-bottom:14px;">What happens in one utterance</h3>
+          <ul class="clean" style="gap:12px;">
+            <li style="color:rgba(247,246,232,0.8);"><strong>Google Sign-In auto-connects</strong> both Google Calendar (<span class="mono">calendar.events</span>) and Gmail (<span class="mono">gmail.compose</span>) in a single OAuth flow.</li>
+            <li style="color:rgba(247,246,232,0.8);"><strong>Deterministic date guardrail</strong> (<span class="mono">temporal.js</span>) overrides LLM date math for phrases like <em>“this Friday”</em> vs <em>“next Friday”</em>.</li>
+            <li style="color:rgba(247,246,232,0.8);"><strong>Offline heuristic fallback</strong> (<span class="mono">heuristic.js</span>) keeps capture working even if Gemini is unreachable.</li>
+            <li style="color:rgba(247,246,232,0.8);"><strong>In-app &amp; Calendar sync</strong> mirrors every deadline/event with popup reminders and a <span class="mono">Google Calendar</span> badge.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Solution</span>
+        <span>03 / 08</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: ARCHITECTURE -->
+    <section class="slide">
+      <div class="slide-top">
+        <span>03 / System Architecture</span>
+        <span>Cagent</span>
+      </div>
+
+      <div>
+        <h2 class="title">LLM judgement, <span class="serif italic accent-signal" style="font-weight:400;">deterministic execution.</span></h2>
+        <p class="subtitle">The model never writes directly to your database or computes calendar math alone. Every plan passes through deterministic validation first.</p>
+      </div>
+
+      <div class="arch-row">
+        <div class="card">
+          <div class="card-kicker">Client • React + Vite</div>
+          <h3>Capture &amp; Voice UI</h3>
+          <ul class="clean">
+            <li><span class="mono">VoiceConsole.jsx</span>: Mic + Wispr Flow auto-send</li>
+            <li><span class="mono">Digest.jsx</span> &amp; <span class="mono">TaskCard.jsx</span>: Today rail, inline time edits, Calendar badge</li>
+            <li><span class="mono">EmailDraftCard.jsx</span>: AI polish + Gmail Drafts</li>
+          </ul>
+        </div>
+
+        <div class="arch-arrow">→</div>
+
+        <div class="card">
+          <div class="card-kicker">Server • Express + Gemini</div>
+          <h3>Interpret &amp; Guardrails</h3>
+          <ul class="clean">
+            <li>Gemini 2.5 Flash structured JSON (<span class="mono">thinkingBudget: 0</span>)</li>
+            <li><span class="mono">temporal.js</span>: Luxon date resolver (11/11 unit tests passing)</li>
+            <li><span class="mono">heuristic.js</span>: Offline rule-based parser fallback</li>
+          </ul>
+        </div>
+
+        <div class="arch-arrow">→</div>
+
+        <div class="card">
+          <div class="card-kicker">Storage &amp; Google APIs</div>
+          <h3>Sync &amp; Reminders</h3>
+          <ul class="clean">
+            <li>MongoDB (<span class="mono">User</span>, <span class="mono">Task</span>, <span class="mono">Interaction</span>)</li>
+            <li>Google Calendar v3 event &amp; reminder sync</li>
+            <li>Gmail API v1 <span class="mono">drafts.create</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card" style="padding:16px 24px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:14px; font-weight:600;">Containerized Deployment</span>
+        <span class="mono" style="font-size:13px; color:var(--ink-muted);">docker-compose.yml → mongo:7 + Node/Express API (:4100) + Nginx/React client (:5173)</span>
+      </div>
+
+      <div class="slide-foot">
+        <span>Architecture</span>
+        <span>04 / 08</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: ADDRESSABLE MARKET -->
+    <section class="slide">
+      <div class="slide-top">
+        <span>04 / Addressable Market</span>
+        <span>Cagent</span>
+      </div>
+
+      <div>
+        <h2 class="title">Built for students, <span class="serif italic accent-signal" style="font-weight:400;">starting with STEM campuses.</span></h2>
+        <p class="subtitle">Bottom-up sizing anchored on higher-education students who live inside Google Workspace and juggle dense assignment, exam, and placement schedules.</p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-kicker">TAM • Global Higher Ed</div>
+          <div class="big-num">250M+</div>
+          <h3>College students worldwide</h3>
+          <p>Enrolled in tertiary education globally, managing recurring coursework, exams, and personal schedules on mobile and laptop browsers.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker">SAM • India Tertiary &amp; STEM</div>
+          <div class="big-num">43M</div>
+          <h3>Indian college students</h3>
+          <p>With <strong>4.5M+ engineering &amp; tech undergrads</strong> using Google Workspace daily for classes, labs, hackathons, and campus placement drives.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker">SOM • Initial Beachhead</div>
+          <div class="big-num">500K</div>
+          <h3>Tech-forward campuses</h3>
+          <p>Students at coding-first schools &amp; tier-1/2 engineering colleges (Scaler, IITs, NITs, IIITs) who already use voice dictation and AI workflows.</p>
+        </div>
+      </div>
+
+      <div class="card" style="padding:18px 24px; display:flex; gap:24px; align-items:center;">
+        <span class="pill">Expansion Wedge</span>
+        <p style="font-size:14px; color:var(--ink-muted);">Once a student trusts Cagent for deadlines, the same voice-to-structured-action loop extends naturally to <strong>exam prep blocks</strong>, <strong>club coordination</strong>, and <strong>faculty/recruiter email drafts</strong>.</p>
+      </div>
+
+      <div class="slide-foot">
+        <span>Addressable Market</span>
+        <span>05 / 08</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: THIRD-PARTY DEPENDENCIES (COST & AVAILABILITY RISKS) -->
+    <section class="slide">
+      <div class="slide-top">
+        <span>05 / Third-Party Dependencies</span>
+        <span>Cagent</span>
+      </div>
+
+      <div>
+        <h2 class="title">Dependencies, <span class="serif italic accent-signal" style="font-weight:400;">cost &amp; availability risks.</span></h2>
+        <p class="subtitle">Every voice provider, model, and external API in Cagent has explicit cost controls and availability fallbacks in code.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-kicker">Voice Providers • Web Speech API &amp; Wispr Flow</div>
+          <h3>Capture &amp; Spoken Follow-ups</h3>
+          <ul class="clean">
+            <li><strong>Cost Risk:</strong> \$0 — both browser <span class="mono">SpeechRecognition</span> / <span class="mono">speechSynthesis</span> and OS-level Wispr Flow run client-side with zero per-minute API fees.</li>
+            <li><strong>Availability Risk:</strong> Chromium-only <span class="mono">SpeechRecognition</span> &amp; mic permission blocks. Mitigated via Wispr Flow delta-detection and typed input fallback.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker">AI Model • Gemini 2.5 Flash</div>
+          <h3>Intent, Extraction &amp; Email Drafting</h3>
+          <ul class="clean">
+            <li><strong>Cost Risk:</strong> Per-token API billing at scale. Kept minimal by setting <span class="mono">thinkingBudget: 0</span>, short prompts, and structured JSON output.</li>
+            <li><strong>Availability Risk:</strong> Rate limits or outages. Mitigated by <span class="mono">heuristic.js</span> offline parser + <span class="mono">temporal.js</span> deterministic date resolver.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker">External APIs • Google Calendar &amp; Gmail</div>
+          <h3>OAuth, Event Sync &amp; Drafts</h3>
+          <ul class="clean">
+            <li><strong>Cost Risk:</strong> \$0 within Google Workspace / GCP standard daily quotas; no paid tier required at launch.</li>
+            <li><strong>Availability Risk:</strong> GCP OAuth app verification required beyond 100 test users; scope revocation. Mitigated via standalone MongoDB planner mode.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker">Storage &amp; Runtime • MongoDB &amp; Docker</div>
+          <h3>Persistence &amp; Timezone Accuracy</h3>
+          <ul class="clean">
+            <li><strong>Cost Risk:</strong> Self-hosted in Docker or MongoDB Atlas free/shared tier for early campus cohorts.</li>
+            <li><strong>Availability Risk:</strong> Connection drops or timezone drift. Mitigated via Docker Compose health/restart policies and user-level IANA timezones.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Third-Party Dependencies</span>
+        <span>06 / 08</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: GO-TO-MARKET PLAN -->
+    <section class="slide">
+      <div class="slide-top">
+        <span>06 / Go-To-Market Plan</span>
+        <span>Cagent</span>
+      </div>
+
+      <div>
+        <h2 class="title">Win one campus, <span class="serif italic accent-signal" style="font-weight:400;">then ride the academic calendar.</span></h2>
+        <p class="subtitle">Students adopt tools in clusters — around mid-sems, assignment weeks, and placement season.</p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-kicker">Phase 1 • Weeks 1–4</div>
+          <h3>Campus Seed Launch</h3>
+          <ul class="clean">
+            <li>Deploy to Scaler &amp; 2–3 partner engineering campuses via student clubs and Discord/WhatsApp groups.</li>
+            <li>Zero-setup onboarding: 1-click Google Sign-In auto-connects Calendar &amp; Gmail.</li>
+            <li>Measure: D7 retention &amp; voice-to-calendar conversion rate.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker">Phase 2 • Months 2–3</div>
+          <h3>Exam &amp; Placement Loops</h3>
+          <ul class="clean">
+            <li>Target peak-stress windows: mid-sems, end-sems, and placement OA weeks.</li>
+            <li>Shareable revision &amp; deadline packs so one batchmate imports a schedule and shares the link.</li>
+            <li>Campus ambassadors demo 30-second voice capture in live study sessions.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker">Phase 3 • Months 4+</div>
+          <h3>LMS &amp; Messaging Channels</h3>
+          <ul class="clean">
+            <li>Direct assignment sync from Google Classroom, Moodle, and Canvas.</li>
+            <li>WhatsApp / Telegram forwarding into the same <span class="mono">interpretUtterance</span> pipeline.</li>
+            <li>Freemium tier: free core planner; Pro for unlimited AI study plans &amp; multi-calendar sync.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Go-To-Market</span>
+        <span>07 / 08</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: CLOSING -->
+    <section class="slide night">
+      <div class="slide-top">
+        <span>07 / Summary</span>
+        <span>Cagent</span>
+      </div>
+
+      <div style="max-width:860px;">
+        <h1 class="hero" style="font-size:60px;">
+          Built, tested, and<br/>
+          <span class="serif italic accent-lilac" style="font-weight:400; letter-spacing:0;">ready to run in one command.</span>
+        </h1>
+        <p class="subtitle" style="margin-top:20px;">
+          Every capability in this deck maps directly to working code in the repository — from real-time voice follow-ups to Google Calendar &amp; Gmail Drafts sync.
+        </p>
+
+        <div class="grid-3" style="margin-top:34px;">
+          <div class="card">
+            <div class="card-kicker">Repository</div>
+            <p class="mono" style="font-size:13px; color:#f7f6e8;">github.com/MayukhCANTcode/Cagent</p>
+          </div>
+          <div class="card">
+            <div class="card-kicker">One-Command Run</div>
+            <p class="mono" style="font-size:13px; color:#f7f6e8;">docker compose up --build</p>
+          </div>
+          <div class="card">
+            <div class="card-kicker">Test Suite</div>
+            <p class="mono" style="font-size:13px; color:#22c55e;">11 / 11 temporal tests passing</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Cagent • Voice-first student planner</span>
+        <span>08 / 08</span>
+      </div>
+    </section>
+
+  </div>
+</body>
+</html>
+

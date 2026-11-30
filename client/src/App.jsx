@@ -183,10 +183,6 @@ export default function App() {
       });
       setDegradedMode(Boolean(result.meta?.degraded));
 
-      if (result.meta?.degraded) {
-        push('Gemini is unavailable — used the offline parser.', 'error', 7000);
-      }
-
       // Direct seamless add: no Interpret preview card when everything is ready.
       if (result.applied) {
         const skipped = (result.results || []).filter((r) => r.status !== 'ok');

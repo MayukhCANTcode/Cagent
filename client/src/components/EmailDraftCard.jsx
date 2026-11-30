@@ -8,6 +8,7 @@ export default function EmailDraftCard({ initialDraft, onToast, onDiscard, stand
   const [body, setBody] = useState(initialDraft?.body || '');
   const [composing, setComposing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savedDraft, setSavedDraft] = useState(false);
 
   const polishWithAi = async () => {
     if (!body.trim()) return;
@@ -28,8 +29,8 @@ export default function EmailDraftCard({ initialDraft, onToast, onDiscard, stand
     setSaving(true);
     try {
       await api.saveEmailDraft({ to: to.trim(), subject: subject.trim(), body });
+      setSavedDraft(true);
       onToast?.('Saved to your Gmail Drafts.', 'success');
-      if (onDiscard) onDiscard();
     } catch (err) {
       onToast?.(err.message, 'error');
     } finally {
@@ -111,7 +112,7 @@ export default function EmailDraftCard({ initialDraft, onToast, onDiscard, stand
             disabled={saving || !body.trim()}
           >
             <MailIcon size={15} />
-            {saving ? 'Saving…' : 'Save to Gmail Drafts'}
+            {saving ? 'Saving…' : savedDraft ? 'Saved to Gmail Drafts ✓' : 'Save to Gmail Drafts'}
           </button>
         </div>
       </div>
