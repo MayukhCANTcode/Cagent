@@ -42,6 +42,8 @@ export const api = {
   health: () => request('/health'),
 
   signIn: (body) => request('/auth/session', { method: 'POST', body }),
+  googleSignIn: (timezone) =>
+    request(`/auth/google?timezone=${encodeURIComponent(timezone || 'Asia/Kolkata')}`),
   me: () => request('/auth/me'),
   updateMe: (body) => request('/auth/me', { method: 'PATCH', body }),
 
@@ -66,4 +68,7 @@ export const api = {
 
   dueReminders: () => request('/reminders/due'),
   upcomingReminders: () => request('/reminders/upcoming'),
+
+  composeEmail: (body) => request('/email/compose', { method: 'POST', body }),
+  saveEmailDraft: (body) => request('/email/draft', { method: 'POST', body }),
 };

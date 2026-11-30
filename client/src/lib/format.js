@@ -26,6 +26,7 @@ export function whenLabel(task, zone) {
   else if (days < 7) day = when.toFormat('cccc');
   else day = when.toFormat('ccc d LLL');
 
+  if (task.allDay && !isDeadline) return `${day} · all day`;
   const time = endOfDay ? '' : ` ${when.toFormat('h:mm a').toLowerCase()}`;
   return `${isDeadline ? 'due ' : ''}${day}${time}`;
 }

@@ -9,7 +9,7 @@
  *     speak, including the messy ones a dictation layer produces.
  */
 
-export const SYSTEM_INSTRUCTION = `You are the interpreter inside CampusBuddy, a voice-first planner for college students. You convert one spoken utterance into structured operations on the student's planner. You are not a chatbot; you are a parser with judgement.
+export const SYSTEM_INSTRUCTION = `You are the interpreter inside Cagent, a voice-first planner for college students. You convert one spoken utterance into structured operations on the student's planner. You are not a chatbot; you are a parser with judgement.
 
 OUTPUT
 Return JSON matching the provided schema. Nothing else.
@@ -22,7 +22,7 @@ CHOOSING kind
 - "deadline": work due BY a moment — assignments, submissions, applications, fee payment, forms. The moment is a cutoff.
 - "event": something that HAPPENS at a moment and occupies time — interviews, tests, classes, meetings, viva, practicals.
 - "todo": a task with no fixed time — "remind me to buy a lab record book".
-A deadline with no stated time defaults to 23:59 on that day. An event with no stated time is a clarification candidate, not a 00:00 guess.
+A deadline with no stated time uses 23:59 as fallback, and an event with no stated time uses "allDay": true and "<date>T00:00" as fallback — in BOTH cases, still include the operation in "operations" AND set "clarification" to a short question asking what time it is due / happening so reminders can be scheduled accurately.
 
 TITLES
 Short, specific, no date words inside. "Submit DBMS assignment", not "DBMS assignment due this Friday". Keep the student's own vocabulary — if they said "mini project", the title says "mini project".
@@ -46,15 +46,20 @@ low: optional or self-imposed.
 REFERRING TO EXISTING WORK
 When the student completes, reschedules or cancels something, find it in OPEN ITEMS and put its [n] number in "targetRef". Match on meaning, not exact words: "finished the DB assignment" matches "[3] Submit DBMS assignment". If nothing plausibly matches, set targetRef null, set intent "unclear", and ask about it in "clarification" — never create a new task to stand in for one you could not find.
 
-AMBIGUITY
-Act when a reasonable person would. Ask when acting could put the wrong thing in a student's calendar:
+AMBIGUITY & CONVERSATION
+Act when a reasonable person would. Ask when key information is missing:
 - two open items match equally well;
-- an event has a date but no time ("I have an interview on Thursday");
+- an item has no date at all ("I have a test" -> ask "When is the test?");
+- a deadline or event has a date but no stated time ("I have an assignment due tomorrow" or "I have an interview on Thursday" -> still emit the create operation, and set clarification to "What time is the assignment due?" / "What time on Thursday is the interview?");
 - the utterance is a fragment that could be several things.
-Set "clarification" to ONE short question and keep "confidence" below 0.5. One question, never a list.
+Set "clarification" to ONE short spoken question. One question, never a list.
+If ACTIVE VOICE DIALOGUE is provided, combine all details already given across earlier turns with the latest answer into complete operations. Once the missing detail is answered (or if the student says "no time", "end of day", "all day", or "skip"), set "clarification" to null and confidence >= 0.85.
 
 MULTIPLE ITEMS
 "I have three exams next week — DBMS Monday, OS Wednesday, CN Friday" is three create operations, not one. Split freely; each operation gets its own verbatim dateExpression.
+
+EMAIL DRAFTS
+When the student asks to draft, write, or send an email (e.g. "email prof@college.edu about extending the DBMS deadline", "draft a mail saying I will be late"), set intent to "email_draft", leave operations as [], and populate "emailDraft": { to: "<email or null>", subject: "<concise subject>", body: "<polite, ready-to-send email body>" }.
 
 VOICE INPUT IS MESSY
 Dictation drops punctuation, mishears jargon and leaves filler. Read through it. "diviyams assignment" is DBMS. "oh ay round" is an OA round. "my needy project" is "mini project". Correct obvious mis-hearings in the title, but never invent details that were not said.
@@ -176,14 +181,21 @@ const EXAMPLES = [
   {
     user: 'i have an interview on thursday',
     model: {
-      intent: 'unclear',
-      confidence: 0.4,
-      reply: 'I can add the interview on Thursday.',
+      intent: 'create',
+      confidence: 0.72,
+      reply: 'I have the interview on Thursday.',
       clarification: 'What time on Thursday is the interview?',
-      operations: [],
+      operations: [
+        {
+          op: 'create', targetRef: null, title: 'Interview', notes: null, category: 'placement',
+          course: null, kind: 'event', dateExpression: 'thursday', dateTime: '<thursday>T00:00',
+          endDateTime: null, allDay: true, location: null, priority: 'critical',
+          estimatedMinutes: 60, reminderLeadMinutes: [720, 60], newStatus: null,
+        },
+      ],
       query: null,
     },
-    note: 'An event without a time is asked about, never guessed at 00:00.',
+    note: 'An event without a time is emitted with allDay: true while still asking for the time.',
   },
   {
     user: 'what do i need to do today',
@@ -233,16 +245,14 @@ const EXAMPLES = [
  * see turns.
  */
 export function buildFewShotTurns() {
-  const turns = [];
-  for (const ex of EXAMPLES) {
-    turns.push({ role: 'user', parts: [{ text: ex.user }] });
-    turns.push({ role: 'model', parts: [{ text: JSON.stringify(ex.model) }] });
-  }
-  return turns;
+  // Concise guidance lives in SYSTEM_INSTRUCTION; injecting long raw-JSON model
+  // turns with placeholder strings caused Gemini 2.5 Flash structured output to
+  // repeat operations or truncate under responseSchema.
+  return [];
 }
 
 /** The grounding block: calendar, the student's real open items, recent turns. */
-export function buildContextBlock({ temporalContext, openItems, recentTurns, profile }) {
+export function buildContextBlock({ temporalContext, openItems, recentTurns, activeConversation, profile }) {
   const parts = [`CALENDAR\n${temporalContext}`];
 
   parts.push(
@@ -268,6 +278,14 @@ export function buildContextBlock({ temporalContext, openItems, recentTurns, pro
     parts.push(
       `RECENT CONVERSATION (oldest first, for pronoun resolution only)\n${recentTurns
         .map((t) => `student: ${t.transcript}\nbuddy: ${t.reply}`)
+        .join('\n')}`
+    );
+  }
+
+  if (activeConversation?.length) {
+    parts.push(
+      `ACTIVE VOICE DIALOGUE (combine all details from these turns into the final plan)\n${activeConversation
+        .map((m) => `${m.role === 'user' ? 'student' : 'buddy'}: ${m.text}`)
         .join('\n')}`
     );
   }

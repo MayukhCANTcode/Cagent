@@ -8,6 +8,7 @@ export const INTENTS = [
   'cancel', // drop an item
   'query', // "what's due today", "when is my interview"
   'plan_study', // build a revision schedule around exams
+  'email_draft', // compose an email draft
   'smalltalk', // greeting / thanks / chit-chat
   'unclear', // not enough signal to act
 ];
@@ -109,6 +110,16 @@ export const PLAN_RESPONSE_SCHEMA = {
       },
       required: ['scope'],
     },
+    emailDraft: {
+      type: 'object',
+      nullable: true,
+      description: 'Set only when intent is "email_draft".',
+      properties: {
+        to: { type: 'string', nullable: true },
+        subject: { type: 'string', nullable: true },
+        body: { type: 'string', nullable: true },
+      },
+    },
   },
   required: ['intent', 'confidence', 'reply', 'operations'],
 };
@@ -150,6 +161,13 @@ export const planSchema = z.object({
       to: z.string().nullish(),
       category: z.enum(TASK_CATEGORIES).nullish().catch(null),
       course: z.string().nullish(),
+    })
+    .nullish(),
+  emailDraft: z
+    .object({
+      to: z.string().nullish(),
+      subject: z.string().nullish(),
+      body: z.string().nullish(),
     })
     .nullish(),
 });

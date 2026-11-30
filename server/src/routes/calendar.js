@@ -3,8 +3,8 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { User } from '../models/User.js';
 import { Task } from '../models/Task.js';
-import { requireUser, asyncRoute } from '../middleware/auth.js';
-import { authUrl, exchangeCode, syncTaskToCalendar, disconnect } from '../services/calendarService.js';
+import { requireUser, asyncRoute, signToken } from '../middleware/auth.js';
+import { authUrl, exchangeCode, fetchGoogleProfile, syncTaskToCalendar, disconnect } from '../services/calendarService.js';
 
 export const calendarRouter = Router();
 
@@ -39,18 +39,45 @@ calendarRouter.get(
 
     if (error || !code || !state) return redirect('denied');
 
-    let userId;
+    let payload;
     try {
-      ({ sub: userId } = jwt.verify(String(state), config.jwtSecret));
+      payload = jwt.verify(String(state), config.jwtSecret);
     } catch {
       return redirect('expired');
     }
 
     const tokens = await exchangeCode(String(code));
+
+    if (payload.mode === 'login') {
+      const profile = await fetchGoogleProfile(tokens);
+      if (!profile.email) return redirect('denied');
+
+      const existing = await User.findOne({ email: profile.email });
+      const refreshToken = tokens.refresh_token || existing?.google?.refreshToken || '';
+      if (!refreshToken) return redirect('no_refresh_token');
+
+      const user = await User.findOneAndUpdate(
+        { email: profile.email },
+        {
+          $set: {
+            name: existing?.name || profile.name,
+            'google.refreshToken': refreshToken,
+            'google.connectedAt': new Date(),
+          },
+          $setOnInsert: {
+            timezone: payload.timezone || 'Asia/Kolkata',
+          },
+        },
+        { new: true, upsert: true, setDefaultsOnInsert: true }
+      );
+      const sessionToken = signToken(user);
+      return res.redirect(`${config.clientOrigin}/?token=${encodeURIComponent(sessionToken)}&calendar=connected`);
+    }
+
     if (!tokens.refresh_token) return redirect('no_refresh_token');
 
     await User.updateOne(
-      { _id: userId },
+      { _id: payload.sub },
       { $set: { 'google.refreshToken': tokens.refresh_token, 'google.connectedAt': new Date() } }
     );
     return redirect('connected');

@@ -23,7 +23,7 @@ const CONFIRM_THRESHOLD = 0.55;
  * lossy enough that silently committing a misheard deadline is worse than one
  * extra tap.
  */
-export async function interpretUtterance({ user, transcript, channel = 'voice' }) {
+export async function interpretUtterance({ user, transcript, channel = 'voice', conversation = [] }) {
   const startedAt = Date.now();
   const now = nowIn(user.timezone);
 
@@ -54,8 +54,13 @@ export async function interpretUtterance({ user, transcript, channel = 'voice' }
     temporalContext: buildTemporalContext(now),
     openItems,
     recentTurns: recentTurns.reverse().map((t) => ({ transcript: t.transcript, reply: t.reply })),
+    activeConversation: conversation,
     profile: user,
   });
+
+  const heuristicInput = conversation.length
+    ? [...conversation.filter((m) => m.role === 'user').map((m) => m.text), transcript].join('. ')
+    : transcript;
 
   let plan;
   let modelUsed = null;
@@ -79,11 +84,11 @@ export async function interpretUtterance({ user, transcript, channel = 'voice' }
       // A degraded answer beats an error page: fall back to the rule-based
       // reader, and say so in the response so the UI can show it.
       console.error('[ai] gemini failed, falling back to heuristics:', err.message);
-      plan = heuristicInterpret(transcript, now, openItems);
+      plan = heuristicInterpret(heuristicInput, now, openItems);
       degraded = true;
     }
   } else {
-    plan = heuristicInterpret(transcript, now, openItems);
+    plan = heuristicInterpret(heuristicInput, now, openItems);
     degraded = true;
   }
 
@@ -99,9 +104,35 @@ export async function interpretUtterance({ user, transcript, channel = 'voice' }
     confidence = Math.min(confidence, 0.4);
   }
 
+  const skipTimeAnswer =
+    conversation.length > 0 &&
+    /\b(all day|no time|skip|any ?time|doesn'?t matter|end of day|eod|default)\b/i.test(transcript);
+
   const blockers = operations.flatMap((op) => op.issues.filter((i) => i.blocking));
+  const missingTimeOp = skipTimeAnswer
+    ? null
+    : operations.find((op) => op.issues.some((i) => i.code === 'missing_time'));
+  const missingDateOp = operations.find(
+    (op) => op.op === 'create' && op.kind !== 'todo' && !op.patch?.dueAt && !op.patch?.startAt
+  );
   const needsClarification =
-    Boolean(plan.clarification) || blockers.length > 0 || confidence < CONFIRM_THRESHOLD;
+    Boolean(plan.clarification && !skipTimeAnswer) ||
+    blockers.length > 0 ||
+    Boolean(missingTimeOp) ||
+    Boolean(missingDateOp) ||
+    (confidence < CONFIRM_THRESHOLD && !skipTimeAnswer);
+
+  const missingTimePrompt = missingTimeOp
+    ? missingTimeOp.kind === 'deadline'
+      ? `What time is "${missingTimeOp.patch?.title || 'it'}" due?`
+      : `What time is "${missingTimeOp.patch?.title || 'it'}"?`
+    : null;
+
+  const fallbackPrompt =
+    blockers[0]?.message ||
+    (missingDateOp ? `When is "${missingDateOp.patch?.title || 'that'}"?` : null) ||
+    missingTimePrompt ||
+    'Could you say that once more with the details?';
 
   return {
     transcript,
@@ -109,12 +140,11 @@ export async function interpretUtterance({ user, transcript, channel = 'voice' }
     intent,
     confidence: Number(confidence.toFixed(2)),
     reply: plan.reply?.trim() || defaultReply(intent, operations),
-    clarification: needsClarification
-      ? plan.clarification || blockers[0]?.message || 'Could you say that once more with the details?'
-      : null,
+    clarification: needsClarification ? plan.clarification || fallbackPrompt : null,
     needsClarification,
     operations,
     query: plan.query || null,
+    emailDraft: plan.emailDraft || null,
     meta: {
       model: modelUsed,
       degraded,
@@ -182,12 +212,20 @@ function resolveOperation(op, { now, openItems, user }) {
     dateSource = 'model';
   }
 
-  // An event needs a time; a deadline does not.
-  if (when && kind === 'event' && !deterministic?.hasExplicitTime && !hasTimeComponent(op.dateTime)) {
+  // A deadline or event without an explicit time asks the student for a time
+  // so reminders fire accurately (while keeping a fallback if skipped).
+  const explicitTime = deterministic
+    ? deterministic.hasExplicitTime
+    : hasTimeComponent(op.dateTime);
+  const missingTime = Boolean(when && (kind === 'event' || kind === 'deadline') && !explicitTime);
+  if (missingTime) {
     issues.push({
       code: 'missing_time',
-      blocking: true,
-      message: `What time is "${op.title || target?.title || 'it'}"?`,
+      blocking: false,
+      message:
+        kind === 'deadline'
+          ? 'No due time specified — tell me a time for accurate reminders, or skip to use 11:59 pm.'
+          : 'No time specified — pick a time, or skip to add it as an all-day item.',
     });
   }
 
@@ -246,7 +284,10 @@ function resolveOperation(op, { now, openItems, user }) {
     } else {
       patch.dueAt = jsDate;
     }
-    patch.allDay = Boolean(op.allDay) && !deterministic?.hasExplicitTime;
+    patch.allDay =
+      kind === 'event' &&
+      (Boolean(op.allDay) || missingTime) &&
+      !deterministic?.hasExplicitTime;
   }
 
   if (op.op === 'create') {
@@ -265,7 +306,7 @@ function resolveOperation(op, { now, openItems, user }) {
     });
   }
 
-  return { ...base, kind, patch, whenLabel: when ? formatWhen(when, kind, now) : null };
+  return { ...base, kind, patch, whenLabel: when ? formatWhen(when, kind, now, patch.allDay) : null };
 }
 
 /** Does the model's ISO string actually carry a clock time? */
@@ -360,7 +401,7 @@ function humanLead(minutes) {
   return `${minutes} minutes before`;
 }
 
-function formatWhen(dt, kind, now) {
+function formatWhen(dt, kind, now, allDay = false) {
   const dayLabel = dt.hasSame(now, 'day')
     ? 'today'
     : dt.hasSame(now.plus({ days: 1 }), 'day')
@@ -368,6 +409,7 @@ function formatWhen(dt, kind, now) {
       : dt.toFormat('ccc d LLL');
   const isEod = dt.hour === 23 && dt.minute === 59;
   if (kind === 'deadline') return isEod ? `due ${dayLabel}` : `due ${dayLabel} ${dt.toFormat('h:mm a')}`;
+  if (allDay) return `${dayLabel} · all day`;
   return `${dayLabel} ${dt.toFormat('h:mm a')}`;
 }
 

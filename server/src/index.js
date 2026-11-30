@@ -8,6 +8,7 @@ import { taskRouter } from './routes/tasks.js';
 import { plannerRouter } from './routes/planner.js';
 import { calendarRouter } from './routes/calendar.js';
 import { reminderRouter } from './routes/reminders.js';
+import { emailRouter } from './routes/email.js';
 import { notFound, errorHandler } from './middleware/error.js';
 
 const app = express();
@@ -29,6 +30,7 @@ app.use('/api/tasks', taskRouter);
 app.use('/api/planner', plannerRouter);
 app.use('/api/calendar', calendarRouter);
 app.use('/api/reminders', reminderRouter);
+app.use('/api/email', emailRouter);
 
 app.use(notFound);
 app.use(errorHandler);
@@ -36,7 +38,7 @@ app.use(errorHandler);
 connectDb()
   .then(() => {
     app.listen(config.port, () => {
-      console.log(`[server] CampusBuddy API on http://localhost:${config.port}`);
+      console.log(`[server] Cagent API on http://localhost:${config.port}`);
       if (!config.gemini.enabled) {
         console.warn('[server] GEMINI_API_KEY not set — using the rule-based fallback interpreter.');
       }

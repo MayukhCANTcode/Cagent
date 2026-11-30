@@ -9,7 +9,7 @@ const LOAD_COPY = {
 };
 
 /** Today's brief: what is on fire, what is today, what is coming. */
-export default function Digest({ digest, zone, onToggle, onDelete }) {
+export default function Digest({ digest, zone, onToggle, onUpdate, onDelete }) {
   if (!digest) return <SkeletonDigest />;
 
   const load = LOAD_COPY[digest.load.verdict] || LOAD_COPY.busy;
@@ -58,7 +58,7 @@ export default function Digest({ digest, zone, onToggle, onDelete }) {
           </div>
           <ul className="space-y-2">
             {digest.overdue.map((task) => (
-              <TaskCard key={task.id} task={task} zone={zone} onToggle={onToggle} onDelete={onDelete} />
+              <TaskCard key={task.id} task={task} zone={zone} onToggle={onToggle} onUpdate={onUpdate} onDelete={onDelete} />
             ))}
           </ul>
         </section>
@@ -68,7 +68,7 @@ export default function Digest({ digest, zone, onToggle, onDelete }) {
         {digest.today.length ? (
           <ul className="space-y-2">
             {digest.today.map((task) => (
-              <TaskCard key={task.id} task={task} zone={zone} onToggle={onToggle} onDelete={onDelete} />
+              <TaskCard key={task.id} task={task} zone={zone} onToggle={onToggle} onUpdate={onUpdate} onDelete={onDelete} />
             ))}
           </ul>
         ) : (
@@ -80,7 +80,7 @@ export default function Digest({ digest, zone, onToggle, onDelete }) {
         {digest.upcoming.length ? (
           <ul className="space-y-2">
             {digest.upcoming.map((task) => (
-              <TaskCard key={task.id} task={task} zone={zone} onToggle={onToggle} onDelete={onDelete} />
+              <TaskCard key={task.id} task={task} zone={zone} onToggle={onToggle} onUpdate={onUpdate} onDelete={onDelete} />
             ))}
           </ul>
         ) : (

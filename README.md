@@ -1,8 +1,8 @@
-# CampusBuddy
+# Cagent
 
 **Speak it. Schedule it. Get it done.**
 
-A voice-first productivity assistant for college students. Say what is due; CampusBuddy works out
+A voice-first productivity assistant for college students. Say what is due; Cagent works out
 the date, the subject, the priority and the reminders, then puts it in your planner and your
 Google Calendar.
 
@@ -32,6 +32,17 @@ Google Calendar.
 
 ## Running it
 
+### Option 1: Docker Compose (recommended on a fresh clone)
+
+Requires [Docker](https://www.docker.com/). Starts MongoDB, the API (`http://localhost:4100`), and the web app (`http://localhost:5173`) in one command — even without a `.env` file (it falls back to the offline parser until `GEMINI_API_KEY` is supplied):
+
+```bash
+cp .env.example .env         # optional: add GEMINI_API_KEY and Google OAuth keys
+docker compose up --build
+```
+
+### Option 2: Local Node.js
+
 Requirements: Node 20+, a MongoDB you can reach (local or Atlas).
 
 ```bash
@@ -48,19 +59,27 @@ npm install
 npm run dev                  # http://localhost:5173
 ```
 
-Sign in with any name and email — there are no passwords; the planner is keyed to the email.
+Sign in with **Continue with Google** (auto-connects Calendar + Gmail Drafts) or any name and email.
 
 ```bash
 cd server && npm test        # date-resolution test suite
 ```
 
-### Keys
+### Environment Variables & API Keys
 
-- **`GEMINI_API_KEY`** — from [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
-  Without it the app still runs: a rule-based parser takes over and the UI labels it as such.
-- **Google Calendar** (optional) — create an OAuth client (Web application) in Google Cloud,
-  enable the Calendar API, add `http://localhost:4100/api/calendar/callback` as a redirect URI,
-  and put the client id/secret in `.env`. Connect from **Settings** inside the app.
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `PORT` | No | `4100` | Express API port |
+| `CLIENT_ORIGIN` | No | `http://localhost:5173` | Frontend URL for CORS & OAuth redirects |
+| `JWT_SECRET` | Recommended | `cagent-dev-secret` | Secret used to sign session tokens |
+| `MONGODB_URI` | No | `mongodb://127.0.0.1:27017/campusbuddy` (Docker: `mongodb://mongo:27017/campusbuddy`) | MongoDB connection string |
+| `GEMINI_API_KEY` | Recommended | `""` | Google Gemini key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Without it, the rule-based parser runs instead. |
+| `GEMINI_MODEL` | No | `gemini-2.5-flash` | Gemini model ID |
+| `GOOGLE_CLIENT_ID` | Optional | `""` | Google OAuth 2.0 Web Client ID (for Google Sign-In, Calendar sync, and Gmail Drafts) |
+| `GOOGLE_CLIENT_SECRET` | Optional | `""` | Google OAuth 2.0 Client Secret |
+| `GOOGLE_REDIRECT_URI` | No | `http://localhost:4100/api/calendar/callback` | Authorized redirect URI configured in Google Cloud Console |
+
+**Setting up Google OAuth (Calendar + Gmail Drafts):** Create a Web Application OAuth client in [Google Cloud Console](https://console.cloud.google.com/), enable **Google Calendar API** and **Gmail API**, add `http://localhost:4100/api/calendar/callback` as an Authorized redirect URI, add your email under **Audience → Test users** while in Testing mode, and paste `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` into `.env`.
 
 ---
 
@@ -122,7 +141,7 @@ identical plan shape when Gemini is unavailable.
 ## Voice input
 
 Wispr Flow is an OS-level dictation layer — it types into whatever field has focus, with no web
-SDK to integrate. CampusBuddy is built for that: the composer is a plain focused textarea, and
+SDK to integrate. Cagent is built for that: the composer is a plain focused textarea, and
 dictated text is recognised by its signature (whole phrases arriving in one input event rather
 than character by character) so the UI can acknowledge it. Students without Wispr Flow get the
 browser's own `SpeechRecognition` behind the mic button. Both paths end in the same transcript
@@ -161,6 +180,6 @@ GET  /api/reminders/due         reminders that have come due
 
 - Reminders fire while a tab is open; true background delivery needs a service worker and push
   subscriptions.
-- Calendar sync is one-way (CampusBuddy → Google). Edits made in Google are not read back.
+- Calendar sync is one-way (Cagent → Google). Edits made in Google are not read back.
 - Sign-in is passwordless by design for the MVP; add a real identity provider before any
   deployment that holds more than demo data.

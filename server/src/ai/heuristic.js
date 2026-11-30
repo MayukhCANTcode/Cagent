@@ -44,6 +44,8 @@ const CANCEL_RE = /\b(cancel|drop|remove|delete|call off)\b/i;
 const UPDATE_RE = /\b(push|move|reschedule|postpone|shift|change)\b.*\bto\b/i;
 const QUERY_RE = /\b(what|when|which|how many|show|list|do i have|priorit|due|schedule|free)\b.*\?|^\s*(what|when|which|show|list)\b/i;
 const PLAN_RE = /\b(plan|prepare|revision|study schedule|organi[sz]e my study)\b/i;
+const EMAIL_RE = /\b(?:draft|write|send|compose)?\s*(?:an?\s+)?e?-?mail\b/i;
+const EMAIL_ADDR_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
 
 export function heuristicInterpret(transcript, now, openItems) {
   const text = transcript.trim();
@@ -52,7 +54,7 @@ export function heuristicInterpret(transcript, now, openItems) {
   const dateMatch = text.match(DATE_PHRASE);
   const timeMatch = text.match(TIME_ONLY);
   const dateExpression =
-    [dateMatch?.[1], dateMatch?.[2] || (dateMatch ? null : timeMatch?.[1])]
+    [dateMatch?.[1], dateMatch?.[2]?.trim() || timeMatch?.[1]]
       .filter(Boolean)
       .join(' ')
       .trim() || null;
@@ -72,6 +74,28 @@ export function heuristicInterpret(transcript, now, openItems) {
       clarification: null,
       operations: [{ ...base('plan_study'), dateExpression }],
       query: null,
+    };
+  }
+
+  if (EMAIL_RE.test(lower)) {
+    const addr = text.match(EMAIL_ADDR_RE)?.[0] || '';
+    const cleaned = text
+      .replace(EMAIL_ADDR_RE, '')
+      .replace(/\b(?:draft|write|send|compose)?\s*(?:an?\s+)?e?-?mail\s*(?:to)?\b/i, '')
+      .replace(/^\s*(?:saying|about|that)\s+/i, '')
+      .trim();
+    return {
+      intent: 'email_draft',
+      confidence: 0.72,
+      reply: 'Drafted an email for you to review.',
+      clarification: null,
+      operations: [],
+      query: null,
+      emailDraft: {
+        to: addr || null,
+        subject: cleaned ? cleaned.slice(0, 60) : 'Quick note',
+        body: cleaned || text,
+      },
     };
   }
 
@@ -135,7 +159,7 @@ export function heuristicInterpret(transcript, now, openItems) {
     }
   }
 
-  const title = buildTitle(text, dateMatch);
+  const title = buildTitle(text, dateMatch, timeMatch);
   if (!title) {
     return {
       intent: 'unclear',
@@ -151,7 +175,7 @@ export function heuristicInterpret(transcript, now, openItems) {
 
   return {
     intent: 'create',
-    confidence: dateExpression ? 0.55 : 0.45,
+    confidence: dateExpression ? 0.82 : 0.45,
     reply: `Added: ${title}.`,
     clarification: null,
     operations: [
@@ -170,10 +194,12 @@ export function heuristicInterpret(transcript, now, openItems) {
   };
 }
 
-function buildTitle(text, dateMatch) {
+function buildTitle(text, dateMatch, timeMatch) {
   let t = text;
   if (dateMatch) t = t.replace(dateMatch[0], ' ');
+  if (timeMatch) t = t.replace(timeMatch[0], ' ');
   t = t
+    .replace(/\b(no time|all day|skip)\b/gi, ' ')
     .replace(/^\s*(hey|ok|okay|please|pls|buddy|campus ?buddy)[,\s]+/i, '')
     .replace(/\b(remind me to|remind me|i have|i've got|i got|there is|there's|add|create|schedule|set up)\b/gi, ' ')
     .replace(/^\s*(my|the)\s+/i, '')

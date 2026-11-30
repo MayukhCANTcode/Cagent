@@ -10,12 +10,14 @@ import StudyPlanner from './components/StudyPlanner';
 import Settings from './components/Settings';
 import TaskCard from './components/TaskCard';
 import { CATEGORY_STYLE } from './lib/format';
-import { SparkIcon, BookIcon, SettingsIcon, CalendarIcon } from './components/Icons';
+import { SparkIcon, BookIcon, SettingsIcon, CalendarIcon, MailIcon, BrandMark } from './components/Icons';
+import EmailDraftCard from './components/EmailDraftCard';
 
 const TABS = [
   { id: 'today', label: 'Today', Icon: SparkIcon },
   { id: 'all', label: 'Everything', Icon: CalendarIcon },
   { id: 'study', label: 'Revision', Icon: BookIcon },
+  { id: 'email', label: 'Email', Icon: MailIcon },
   { id: 'settings', label: 'Settings', Icon: SettingsIcon },
 ];
 
@@ -28,6 +30,10 @@ export default function App() {
   const [digest, setDigest] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [proposal, setProposal] = useState(null);
+  const [pendingDraft, setPendingDraft] = useState(null);
+  const [degradedMode, setDegradedMode] = useState(false);
+  const [conversation, setConversation] = useState([]);
+  const [agentTurn, setAgentTurn] = useState(null);
   const [thinking, setThinking] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -36,6 +42,24 @@ export default function App() {
 
   // --- boot --------------------------------------------------------------
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oauthToken = params.get('token');
+    const calendarStatus = params.get('calendar');
+
+    if (oauthToken) {
+      auth.token = oauthToken;
+      window.history.replaceState({}, '', window.location.pathname);
+      push('Signed in with Google — Calendar & Gmail connected.', 'success');
+    } else if (calendarStatus && calendarStatus !== 'connected' && !auth.token) {
+      window.history.replaceState({}, '', window.location.pathname);
+      const messages = {
+        denied: 'Google sign-in was cancelled.',
+        expired: 'That Google sign-in link expired — please try again.',
+        no_refresh_token: 'Google did not grant offline access. Please try again and allow all permissions.',
+      };
+      setAuthError(messages[calendarStatus] || 'Google sign-in failed.');
+    }
+
     if (!auth.token) {
       setBooting(false);
       return;
@@ -45,7 +69,7 @@ export default function App() {
       .then(({ user: me }) => setUser(me))
       .catch(() => auth.token = '')
       .finally(() => setBooting(false));
-  }, []);
+  }, [push]);
 
   const refresh = useCallback(async () => {
     if (!auth.token) return;
@@ -79,38 +103,140 @@ export default function App() {
     }
   };
 
-  const interpret = async (transcript) => {
-    setThinking(true);
-    setProposal(null);
+  const googleSignIn = async () => {
     try {
-      const result = await api.interpret({ transcript, channel: 'voice', autoApply: false });
-      setProposal(result);
-      if (result.intent === 'query') setTab('today');
+      setAuthError(null);
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+      const { url } = await api.googleSignIn(timezone);
+      window.location.href = url;
+    } catch (err) {
+      setAuthError(err.message);
+    }
+  };
+
+  const resetVoiceSession = useCallback(() => {
+    setConversation([]);
+    setAgentTurn(null);
+    setProposal(null);
+    setPendingDraft(null);
+  }, []);
+
+  const interpret = async (transcript, { fromVoice = false } = {}) => {
+    setThinking(true);
+    try {
+      const result = await api.interpret({
+        transcript,
+        channel: fromVoice ? 'voice' : 'text',
+        autoApply: true,
+        conversation,
+      });
+      setDegradedMode(Boolean(result.meta?.degraded));
+
       if (result.meta?.degraded) {
         push('Gemini is unavailable — used the offline parser.', 'error', 7000);
       }
+
+      // Direct seamless add: no Interpret preview card when everything is ready.
+      if (result.applied) {
+        const skipped = (result.results || []).filter((r) => r.status !== 'ok');
+        const okCount = (result.results || []).filter((r) => r.status === 'ok').length;
+        if (okCount > 0) push(result.reply || `Saved ${okCount} item(s).`, 'success');
+        for (const s of skipped) push(s.reason || 'One change could not be applied.', 'error');
+
+        setProposal(null);
+        setPendingDraft(null);
+        setConversation([]);
+        if (fromVoice) {
+          setAgentTurn({
+            id: result.interactionId || `${Date.now()}`,
+            text: result.reply || 'Added to your calendar.',
+            expectReply: false,
+          });
+        }
+        await refresh();
+        return;
+      }
+
+      // Missing date/time/details: ask one question at a time inside VoiceConsole
+      // without showing the Interpret parsing card.
+      if (result.needsClarification && result.intent !== 'email_draft' && result.intent !== 'query') {
+        const question = result.clarification || 'Could you share a bit more detail?';
+        setProposal(null);
+        setPendingDraft(result);
+        setConversation((prev) => [
+          ...prev,
+          { role: 'user', text: transcript },
+          { role: 'agent', text: question },
+        ]);
+        if (fromVoice) {
+          setAgentTurn({
+            id: result.interactionId || `${Date.now()}`,
+            text: question,
+            expectReply: true,
+          });
+        }
+        return;
+      }
+
+      // Email drafts, queries, or non-auto-applied responses
+      setProposal(result);
+      setPendingDraft(null);
+      setConversation([]);
+
+      if (fromVoice) {
+        setAgentTurn({
+          id: result.interactionId || `${Date.now()}`,
+          text: result.reply,
+          expectReply: false,
+        });
+      }
+
+      if (result.intent === 'query') setTab('today');
     } catch (err) {
       push(err.message, 'error');
+      if (fromVoice) {
+        setAgentTurn({
+          id: `err-${Date.now()}`,
+          text: err.message || 'Sorry, something went wrong.',
+          expectReply: false,
+        });
+      }
     } finally {
       setThinking(false);
     }
   };
 
-  const confirm = async (operations) => {
+  const confirm = async (operations, interactionIdOverride) => {
+    const id = interactionIdOverride || proposal?.interactionId;
+    if (!id) return;
     setSaving(true);
     try {
-      const { results } = await api.confirm({ interactionId: proposal.interactionId, operations });
+      const { results } = await api.confirm({ interactionId: id, operations });
       const ok = results.filter((r) => r.status === 'ok').length;
       const skipped = results.filter((r) => r.status !== 'ok');
       push(`Saved ${ok} item(s).`, 'success');
       for (const s of skipped) push(s.reason || 'One change could not be applied.', 'error');
       setProposal(null);
+      setPendingDraft(null);
+      setConversation([]);
+      setAgentTurn(null);
       await refresh();
     } catch (err) {
       push(err.message, 'error');
     } finally {
       setSaving(false);
     }
+  };
+
+  const canSkipTime = Boolean(
+    pendingDraft?.operations?.length &&
+      pendingDraft.operations.every((op) => !op.issues?.some((i) => i.blocking)) &&
+      pendingDraft.operations.some((op) => op.issues?.some((i) => i.code === 'missing_time'))
+  );
+
+  const skipTimeAndAdd = async () => {
+    if (!pendingDraft) return;
+    await confirm(pendingDraft.operations, pendingDraft.interactionId);
   };
 
   const discard = async () => {
@@ -120,6 +246,9 @@ export default function App() {
       /* discarding is best-effort */
     }
     setProposal(null);
+    setPendingDraft(null);
+    setConversation([]);
+    setAgentTurn(null);
   };
 
   const toggleTask = async (task) => {
@@ -145,6 +274,17 @@ export default function App() {
     }
   };
 
+  const updateTask = async (task, patch) => {
+    try {
+      await api.updateTask(task.id, patch);
+      push('Updated.', 'success');
+      await refresh();
+    } catch (err) {
+      push(err.message, 'error');
+      await refresh();
+    }
+  };
+
   const deleteTask = async (task) => {
     setTasks((list) => list.filter((t) => t.id !== task.id));
     try {
@@ -159,20 +299,29 @@ export default function App() {
   if (booting) {
     return (
       <div className="grid min-h-dvh place-items-center">
-        <p className="meta animate-pulse">Loading CampusBuddy…</p>
+        <p className="meta animate-pulse">Loading Cagent…</p>
       </div>
     );
   }
 
-  if (!user) return <SignIn onSignIn={signIn} error={authError} />;
+  if (!user) return <SignIn onSignIn={signIn} onGoogleSignIn={googleSignIn} error={authError} />;
 
   return (
     <div className="min-h-dvh">
       <Header user={user} tab={tab} onTab={setTab} onSignOut={() => { auth.token = ''; setUser(null); }} />
 
       <main className="mx-auto max-w-5xl space-y-5 px-4 pb-20 pt-5 sm:px-6">
-        {tab !== 'settings' && (
-          <VoiceConsole onSubmit={interpret} busy={thinking} degraded={proposal?.meta?.degraded} />
+        {tab !== 'settings' && tab !== 'email' && (
+          <VoiceConsole
+            onSubmit={interpret}
+            busy={thinking}
+            degraded={degradedMode}
+            agentTurn={agentTurn}
+            conversation={conversation}
+            canSkipTime={canSkipTime}
+            onSkipTime={skipTimeAndAdd}
+            onResetSession={resetVoiceSession}
+          />
         )}
 
         {proposal && (
@@ -183,14 +332,15 @@ export default function App() {
             busy={saving}
             onConfirm={confirm}
             onDiscard={discard}
+            onToast={push}
           />
         )}
 
         {tab === 'today' && (
-          <Digest digest={digest} zone={zone} onToggle={toggleTask} onDelete={deleteTask} />
+          <Digest digest={digest} zone={zone} onToggle={toggleTask} onUpdate={updateTask} onDelete={deleteTask} />
         )}
         {tab === 'all' && (
-          <AllTasks tasks={tasks} zone={zone} onToggle={toggleTask} onDelete={deleteTask} />
+          <AllTasks tasks={tasks} zone={zone} onToggle={toggleTask} onUpdate={updateTask} onDelete={deleteTask} />
         )}
         {tab === 'study' && (
           <StudyPlanner
@@ -202,6 +352,7 @@ export default function App() {
             onError={(m) => push(m, 'error')}
           />
         )}
+        {tab === 'email' && <EmailDraftCard standalone onToast={push} />}
         {tab === 'settings' && (
           <Settings user={user} onUserChange={setUser} onToast={push} />
         )}
@@ -216,11 +367,11 @@ function Header({ user, tab, onTab, onSignOut }) {
   return (
     <header className="sticky top-0 z-40 border-b border-ink-800/80 bg-ink-950/80 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2">
-          <span className="grid size-7 place-items-center rounded-lg bg-signal-400 font-display text-base text-ink-950">
-            C
+        <div className="flex items-center gap-2.5">
+          <BrandMark size={30} />
+          <span className="font-display text-xl tracking-tight text-ink-200">
+            C<span className="text-signal-400">agent</span>
           </span>
-          <span className="font-display text-lg text-ink-200">CampusBuddy</span>
         </div>
 
         <nav className="ml-auto flex items-center gap-1">
@@ -255,7 +406,7 @@ function Header({ user, tab, onTab, onSignOut }) {
 
 const FILTERS = ['all', 'assignment', 'exam', 'project', 'placement', 'club', 'personal'];
 
-function AllTasks({ tasks, zone, onToggle, onDelete }) {
+function AllTasks({ tasks, zone, onToggle, onUpdate, onDelete }) {
   const [filter, setFilter] = useState('all');
   const [showDone, setShowDone] = useState(false);
 
@@ -303,7 +454,7 @@ function AllTasks({ tasks, zone, onToggle, onDelete }) {
       {visible.length ? (
         <ul className="space-y-2">
           {visible.map((task) => (
-            <TaskCard key={task.id} task={task} zone={zone} onToggle={onToggle} onDelete={onDelete} />
+            <TaskCard key={task.id} task={task} zone={zone} onToggle={onToggle} onUpdate={onUpdate} onDelete={onDelete} />
           ))}
         </ul>
       ) : (

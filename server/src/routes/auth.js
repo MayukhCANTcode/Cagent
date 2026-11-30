@@ -1,9 +1,24 @@
 import { Router } from 'express';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
+import { config } from '../config.js';
 import { User } from '../models/User.js';
 import { signToken, requireUser, asyncRoute } from '../middleware/auth.js';
+import { authUrl } from '../services/calendarService.js';
 
 export const authRouter = Router();
+
+authRouter.get(
+  '/google',
+  asyncRoute(async (req, res) => {
+    if (!config.google.enabled) {
+      return res.status(503).json({ error: 'Google sign-in is not configured on this server.' });
+    }
+    const timezone = typeof req.query.timezone === 'string' && req.query.timezone ? req.query.timezone : 'Asia/Kolkata';
+    const state = jwt.sign({ mode: 'login', timezone }, config.jwtSecret, { expiresIn: '10m' });
+    res.json({ url: authUrl(state) });
+  })
+);
 
 const sessionSchema = z.object({
   name: z.string().min(1).max(80),

@@ -64,25 +64,31 @@ export default function Settings({ user, onUserChange, onToast }) {
         <div className="flex items-start gap-3">
           <CalendarIcon size={20} className="mt-0.5 text-sky-cool" />
           <div className="flex-1">
-            <h3 className="font-display text-xl text-ink-200">Google Calendar</h3>
+            <h3 className="font-display text-xl text-ink-200">Google Account (Calendar & Gmail)</h3>
             {!calendar ? (
               <p className="mt-1 text-sm text-ink-400">Checking…</p>
             ) : !calendar.available ? (
               <p className="mt-1 text-sm text-ink-400">
                 Not configured on this server. Add <code className="font-mono text-xs">GOOGLE_CLIENT_ID</code>{' '}
-                and <code className="font-mono text-xs">GOOGLE_CLIENT_SECRET</code> to enable two-way sync.
+                and <code className="font-mono text-xs">GOOGLE_CLIENT_SECRET</code> to enable Calendar sync & Gmail drafts.
               </p>
             ) : calendar.connected ? (
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 <span className="chip border-signal-400/40 bg-signal-400/10 text-signal-400">
-                  <CheckIcon size={12} /> Connected
+                  <CheckIcon size={12} /> Calendar & Gmail connected
                 </span>
                 <button
                   type="button"
                   className="btn-ghost"
                   onClick={async () => {
-                    const { synced } = await api.calendarSync();
-                    onToast?.(`Synced ${synced} item(s) to Google Calendar.`, 'success');
+                    const { synced, failures } = await api.calendarSync();
+                    onToast?.(
+                      `Synced ${synced} item(s) to Google Calendar.`,
+                      failures?.length && synced === 0 ? 'error' : 'success'
+                    );
+                    if (failures?.length) {
+                      onToast?.(`Calendar sync error: ${failures[0].error}`, 'error');
+                    }
                   }}
                 >
                   Sync everything

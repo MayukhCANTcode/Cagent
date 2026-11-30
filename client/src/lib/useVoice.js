@@ -24,17 +24,27 @@ const SpeechRecognition =
 
 export const browserSpeechSupported = Boolean(SpeechRecognition);
 
-export function useSpeechRecognition({ lang = 'en-IN', onFinal } = {}) {
+export function useSpeechRecognition({ lang = 'en-IN', silenceMs = 1600, onFinal } = {}) {
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
   const [error, setError] = useState(null);
   const recognitionRef = useRef(null);
   const finalRef = useRef('');
+  const interimRef = useRef('');
+  const silenceTimerRef = useRef(null);
+  const listeningRef = useRef(false);
   const onFinalRef = useRef(onFinal);
 
   useEffect(() => {
     onFinalRef.current = onFinal;
   }, [onFinal]);
+
+  const clearSilenceTimer = useCallback(() => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     if (!SpeechRecognition) return undefined;
@@ -51,31 +61,52 @@ export function useSpeechRecognition({ lang = 'en-IN', onFinal } = {}) {
         if (result.isFinal) finalRef.current += `${result[0].transcript} `;
         else pendingInterim += result[0].transcript;
       }
+      interimRef.current = pendingInterim;
       setInterim(pendingInterim);
+
+      const hasWords = Boolean(finalRef.current.trim() || pendingInterim.trim());
+      if (hasWords && silenceMs > 0) {
+        clearSilenceTimer();
+        silenceTimerRef.current = setTimeout(() => {
+          if (listeningRef.current) {
+            try {
+              recognition.stop();
+            } catch {
+              /* already stopped */
+            }
+          }
+        }, silenceMs);
+      }
     };
 
     recognition.onerror = (event) => {
-      // "aborted" is what a deliberate stop() looks like; it is not an error.
-      if (event.error !== 'aborted') {
+      clearSilenceTimer();
+      // "aborted" and "no-speech" when stopping should not surface noisy errors.
+      if (event.error !== 'aborted' && event.error !== 'no-speech') {
         setError(
           event.error === 'not-allowed'
             ? 'Microphone access was blocked. Allow it in your browser, or type instead.'
             : `Speech recognition failed (${event.error}).`
         );
       }
+      listeningRef.current = false;
       setListening(false);
     };
 
     recognition.onend = () => {
+      clearSilenceTimer();
+      listeningRef.current = false;
       setListening(false);
-      const text = finalRef.current.trim();
+      const text = `${finalRef.current} ${interimRef.current}`.trim();
       finalRef.current = '';
+      interimRef.current = '';
       setInterim('');
       if (text) onFinalRef.current?.(text);
     };
 
     recognitionRef.current = recognition;
     return () => {
+      clearSilenceTimer();
       recognition.onresult = null;
       recognition.onend = null;
       recognition.onerror = null;
@@ -85,25 +116,74 @@ export function useSpeechRecognition({ lang = 'en-IN', onFinal } = {}) {
         /* already stopped */
       }
     };
-  }, [lang]);
+  }, [lang, silenceMs, clearSilenceTimer]);
 
   const start = useCallback(() => {
-    if (!recognitionRef.current || listening) return;
+    if (!recognitionRef.current || listeningRef.current) return;
     setError(null);
     finalRef.current = '';
+    interimRef.current = '';
+    clearSilenceTimer();
     try {
       recognitionRef.current.start();
+      listeningRef.current = true;
       setListening(true);
     } catch {
       setError('Could not start the microphone.');
     }
-  }, [listening]);
+  }, [clearSilenceTimer]);
 
   const stop = useCallback(() => {
-    recognitionRef.current?.stop();
-  }, []);
+    clearSilenceTimer();
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      /* already stopped */
+    }
+  }, [clearSilenceTimer]);
 
   return { listening, interim, error, start, stop, supported: browserSpeechSupported };
+}
+
+/** Speak agent prompts out loud and notify when done so the mic can re-open. */
+export function useSpeechSynthesis() {
+  const [speaking, setSpeaking] = useState(false);
+  const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+  const stopSpeaking = useCallback(() => {
+    if (!supported) return;
+    window.speechSynthesis.cancel();
+    setSpeaking(false);
+  }, [supported]);
+
+  const speak = useCallback(
+    (text, { onDone } = {}) => {
+      if (!supported || !text) {
+        onDone?.();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-IN';
+      utterance.rate = 1.02;
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        setSpeaking(false);
+        onDone?.();
+      };
+      utterance.onend = done;
+      utterance.onerror = done;
+      setSpeaking(true);
+      window.speechSynthesis.speak(utterance);
+    },
+    [supported]
+  );
+
+  useEffect(() => () => stopSpeaking(), [stopSpeaking]);
+
+  return { speaking, speak, stopSpeaking, supported };
 }
 
 /**

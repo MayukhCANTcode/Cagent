@@ -46,6 +46,7 @@ export async function generateJson({
       maxOutputTokens,
       responseMimeType: 'application/json',
       responseSchema: schema,
+      thinkingConfig: { thinkingBudget: 0 },
     },
     safetySettings: [
       'HARM_CATEGORY_HARASSMENT',

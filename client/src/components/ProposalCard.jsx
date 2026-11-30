@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { DateTime } from 'luxon';
 import { CheckIcon, XIcon, AlertIcon, ClockIcon } from './Icons';
 import { CATEGORY_STYLE } from '../lib/format';
+import EmailDraftCard from './EmailDraftCard';
 
 const OP_LABEL = {
   create: 'Add',
@@ -19,12 +20,19 @@ const OP_LABEL = {
  * should be able to see "this Friday → Fri 5 Dec" and catch a mistake in a
  * glance rather than discover it the morning after a deadline.
  */
-export default function ProposalCard({ proposal, zone, onConfirm, onDiscard, busy }) {
+export default function ProposalCard({ proposal, zone, onConfirm, onDiscard, onToast, busy }) {
   const [operations, setOperations] = useState(proposal.operations || []);
 
   const patchOperation = (index, patch) =>
     setOperations((ops) =>
-      ops.map((op, i) => (i === index ? { ...op, patch: { ...op.patch, ...patch }, edited: true } : op))
+      ops.map((op, i) => {
+        if (i !== index) return op;
+        const nextIssues =
+          patch.allDay === false && op.issues
+            ? op.issues.filter((issue) => issue.code !== 'missing_time')
+            : op.issues;
+        return { ...op, issues: nextIssues, patch: { ...op.patch, ...patch }, edited: true };
+      })
     );
 
   const dropOperation = (index) => setOperations((ops) => ops.filter((_, i) => i !== index));
@@ -64,6 +72,14 @@ export default function ProposalCard({ proposal, zone, onConfirm, onDiscard, bus
         </ul>
       )}
 
+      {proposal.intent === 'email_draft' && proposal.emailDraft && (
+        <EmailDraftCard
+          initialDraft={proposal.emailDraft}
+          onToast={onToast}
+          onDiscard={onDiscard}
+        />
+      )}
+
       {proposal.results && (
         <div className="px-5 py-4">
           <p className="meta mb-2">{proposal.results.length} item(s)</p>
@@ -93,7 +109,7 @@ export default function ProposalCard({ proposal, zone, onConfirm, onDiscard, bus
               disabled={busy || blocking}
               title={blocking ? 'Fix the highlighted details first' : undefined}
             >
-              <CheckIcon size={16} /> {busy ? 'Saving…' : 'Confirm'}
+              <CheckIcon size={16} /> {busy ? 'Saving…' : 'Confirm & Add to Calendar'}
             </button>
           </div>
         </footer>
@@ -160,10 +176,13 @@ function OperationRow({ op, zone, onChange, onRemove }) {
               className="field w-auto font-mono text-xs"
               value={localValue}
               onChange={(e) => {
-                const iso = e.target.value
-                  ? DateTime.fromISO(e.target.value, { zone }).toISO()
-                  : null;
-                onChange({ [dateField]: iso });
+                const dt = e.target.value ? DateTime.fromISO(e.target.value, { zone }) : null;
+                const iso = dt ? dt.toISO() : null;
+                const update = { [dateField]: iso, allDay: false };
+                if (dateField === 'startAt' && dt) {
+                  update.endAt = dt.plus({ minutes: patch.estimatedMinutes || 60 }).toISO();
+                }
+                onChange(update);
               }}
               aria-label="When"
             />

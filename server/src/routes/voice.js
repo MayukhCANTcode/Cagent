@@ -12,6 +12,15 @@ const utteranceSchema = z.object({
   transcript: z.string().min(1).max(2000),
   channel: z.enum(['voice', 'text']).default('voice'),
   autoApply: z.boolean().default(false),
+  conversation: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'agent']),
+        text: z.string().min(1).max(2000),
+      })
+    )
+    .max(12)
+    .optional(),
 });
 
 /**
@@ -24,9 +33,9 @@ const utteranceSchema = z.object({
 voiceRouter.post(
   '/interpret',
   asyncRoute(async (req, res) => {
-    const { transcript, channel, autoApply } = utteranceSchema.parse(req.body);
+    const { transcript, channel, autoApply, conversation } = utteranceSchema.parse(req.body);
 
-    const plan = await interpretUtterance({ user: req.user, transcript, channel });
+    const plan = await interpretUtterance({ user: req.user, transcript, channel, conversation });
 
     const interaction = await Interaction.create({
       user: req.user._id,
@@ -49,7 +58,6 @@ voiceRouter.post(
     const safeToAutoApply =
       autoApply &&
       !plan.needsClarification &&
-      plan.confidence >= 0.8 &&
       plan.operations.length > 0 &&
       plan.operations.every((op) => !op.issues.some((i) => i.blocking));
 

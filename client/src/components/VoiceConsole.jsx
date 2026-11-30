@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { MicIcon, StopIcon, SparkIcon } from './Icons';
-import { useSpeechRecognition, useDictationDetector } from '../lib/useVoice';
+import { MicIcon, StopIcon } from './Icons';
+import { useSpeechRecognition, useSpeechSynthesis, useDictationDetector } from '../lib/useVoice';
 
 const EXAMPLES = [
   'My DBMS assignment is due this Friday',
@@ -10,17 +10,80 @@ const EXAMPLES = [
   'I finished the mini project report',
 ];
 
-export default function VoiceConsole({ onSubmit, busy, degraded }) {
+export default function VoiceConsole({
+  onSubmit,
+  busy,
+  degraded,
+  agentTurn,
+  conversation = [],
+  canSkipTime = false,
+  onSkipTime,
+  onResetSession,
+}) {
   const [text, setText] = useState('');
+  const [voiceSession, setVoiceSession] = useState(false);
+  const voiceSessionRef = useRef(false);
   const textareaRef = useRef(null);
+  const lastSpokenIdRef = useRef(null);
+  const dictationTimerRef = useRef(null);
   const dictation = useDictationDetector();
+  const tts = useSpeechSynthesis();
+
+  const setSession = (active) => {
+    voiceSessionRef.current = active;
+    setVoiceSession(active);
+  };
 
   const speech = useSpeechRecognition({
+    silenceMs: 1400,
     onFinal: (transcript) => {
-      setText((current) => (current ? `${current.trim()} ${transcript}` : transcript));
-      textareaRef.current?.focus();
+      if (voiceSessionRef.current) {
+        setText('');
+        dictation.reset();
+        onSubmit(transcript, { fromVoice: true });
+      } else {
+        setText((current) => (current ? `${current.trim()} ${transcript}` : transcript));
+        textareaRef.current?.focus();
+      }
     },
   });
+
+  // When Wispr Flow dictates into the box and pauses, auto-send without any button click.
+  useEffect(() => {
+    if (dictationTimerRef.current) {
+      clearTimeout(dictationTimerRef.current);
+      dictationTimerRef.current = null;
+    }
+    if (dictation.source === 'dictation' && text.trim() && !busy && !speech.listening) {
+      dictationTimerRef.current = setTimeout(() => {
+        const value = text.trim();
+        if (!value) return;
+        setText('');
+        dictation.reset();
+        onSubmit(value, { fromVoice: false });
+      }, 1200);
+    }
+    return () => {
+      if (dictationTimerRef.current) clearTimeout(dictationTimerRef.current);
+    };
+  }, [text, dictation.source, busy, speech.listening, onSubmit, dictation]);
+
+  // Speak agent follow-up questions/confirmations aloud and re-open the mic when needed.
+  useEffect(() => {
+    if (!agentTurn || agentTurn.id === lastSpokenIdRef.current) return;
+    if (!voiceSessionRef.current) return;
+
+    lastSpokenIdRef.current = agentTurn.id;
+    tts.speak(agentTurn.text, {
+      onDone: () => {
+        if (voiceSessionRef.current && agentTurn.expectReply) {
+          speech.start();
+        } else {
+          setSession(false);
+        }
+      },
+    });
+  }, [agentTurn, tts, speech]);
 
   // Keep focus in the composer: Wispr Flow dictates into the focused field, so
   // focus is the integration point.
@@ -39,9 +102,24 @@ export default function VoiceConsole({ onSubmit, busy, degraded }) {
     const value = `${text} ${speech.interim}`.trim();
     if (!value || busy) return;
     if (speech.listening) speech.stop();
-    onSubmit(value);
+    onSubmit(value, { fromVoice: voiceSessionRef.current });
     setText('');
     dictation.reset();
+  };
+
+  const toggleMic = () => {
+    if (voiceSession || speech.listening || tts.speaking) {
+      setSession(false);
+      tts.stopSpeaking();
+      speech.stop();
+      return;
+    }
+    onResetSession?.();
+    lastSpokenIdRef.current = null;
+    setText('');
+    dictation.reset();
+    setSession(true);
+    speech.start();
   };
 
   const onKeyDown = (e) => {
@@ -52,24 +130,40 @@ export default function VoiceConsole({ onSubmit, busy, degraded }) {
   };
 
   const live = speech.listening;
+  const activeAgent = voiceSession || live || tts.speaking;
+
+  const statusText = live
+    ? 'Listening — speak naturally, pause when done'
+    : tts.speaking
+      ? 'Asking you…'
+      : busy
+        ? 'Adding to your planner…'
+        : voiceSession
+          ? 'Voice agent active'
+          : 'Speak with mic, dictate with Wispr Flow, or type & press Enter';
 
   return (
     <section className="panel relative overflow-hidden p-5 sm:p-6">
       <div
         className={`pointer-events-none absolute inset-x-0 top-0 h-px transition-opacity ${
-          live ? 'bg-signal-400 opacity-100' : 'opacity-0'
+          live || tts.speaking || busy ? 'bg-signal-400 opacity-100' : 'opacity-0'
         }`}
       />
 
       <div className="flex items-start gap-4 sm:gap-5">
-        <MicButton live={live} onClick={live ? speech.stop : speech.start} supported={speech.supported} />
+        <MicButton live={activeAgent} onClick={toggleMic} supported={speech.supported} />
 
         <div className="min-w-0 flex-1">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="meta">{live ? 'Listening' : 'Say it, or dictate into the box'}</span>
+            <span className="meta">{statusText}</span>
+            {activeAgent && (
+              <span className="chip border-signal-400/40 bg-signal-400/10 text-signal-400">
+                Auto-add voice
+              </span>
+            )}
             {dictation.source === 'dictation' && !live && (
               <span className="chip border-violet-400/40 bg-violet-500/10 text-violet-400">
-                Wispr Flow dictation
+                Wispr Flow auto-send
               </span>
             )}
             {degraded && (
@@ -81,7 +175,7 @@ export default function VoiceConsole({ onSubmit, busy, degraded }) {
 
           <textarea
             ref={textareaRef}
-            value={live && speech.interim ? `${text}${text ? ' ' : ''}${speech.interim}` : text}
+            value={live ? `${text}${text ? ' ' : ''}${speech.interim}`.trimStart() : text}
             onChange={(e) => {
               setText(e.target.value);
               dictation.onChange(e.target.value);
@@ -91,31 +185,77 @@ export default function VoiceConsole({ onSubmit, busy, degraded }) {
             rows={2}
             autoFocus
             spellCheck={false}
-            placeholder="“My DBMS assignment is due this Friday”"
+            placeholder={
+              live
+                ? 'Listening… pause when finished'
+                : 'Click the mic and speak — it adds directly'
+            }
             className="w-full resize-none bg-transparent font-display text-2xl leading-snug text-ink-200
                        placeholder:text-ink-600 focus:outline-none sm:text-3xl"
           />
 
+          {conversation.length > 0 && (
+            <div className="mt-2 space-y-1.5 rounded-xl border border-ink-800 bg-ink-900/60 px-3.5 py-2.5 text-sm">
+              {conversation.slice(-4).map((turn, idx) => (
+                <p key={idx} className={turn.role === 'user' ? 'text-ink-300' : 'text-signal-400'}>
+                  <span className="font-mono text-xs uppercase opacity-70">
+                    {turn.role === 'user' ? 'You: ' : 'Buddy: '}
+                  </span>
+                  {turn.text}
+                </p>
+              ))}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {canSkipTime && onSkipTime && (
+                  <button
+                    type="button"
+                    className="btn-ghost px-2.5 py-1 text-xs"
+                    onClick={() => {
+                      setSession(false);
+                      tts.stopSpeaking();
+                      speech.stop();
+                      onSkipTime();
+                    }}
+                    disabled={busy}
+                  >
+                    No specific time (use default)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-quiet px-2 py-1 text-xs"
+                  onClick={() => {
+                    setSession(false);
+                    tts.stopSpeaking();
+                    speech.stop();
+                    onResetSession?.();
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              {live ? <Waveform /> : <span className="meta">Enter to send · / to focus</span>}
+              {live ? (
+                <Waveform />
+              ) : (
+                <span className="meta">Auto-adds on voice pause · Enter to send · / to focus</span>
+              )}
             </div>
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={submit}
-              disabled={busy || !(text.trim() || speech.interim.trim())}
-            >
-              <SparkIcon size={16} />
-              {busy ? 'Thinking…' : 'Interpret'}
-            </button>
+            {activeAgent && (
+              <button type="button" className="btn-quiet" onClick={toggleMic}>
+                Stop voice
+              </button>
+            )}
           </div>
 
           {speech.error && <p className="mt-2 text-sm text-ember-400">{speech.error}</p>}
           {!speech.supported && (
             <p className="mt-2 text-xs text-ink-400">
               This browser has no built-in speech input. Use Wispr Flow (or any dictation tool) —
-              it types straight into the box above.
+              it types straight into the box above and auto-sends.
             </p>
           )}
         </div>
@@ -126,12 +266,10 @@ export default function VoiceConsole({ onSubmit, busy, degraded }) {
           <button
             key={example}
             type="button"
-            onClick={() => {
-              setText(example);
-              textareaRef.current?.focus();
-            }}
+            onClick={() => onSubmit(example, { fromVoice: false })}
+            disabled={busy}
             className="rounded-full border border-ink-700 px-3 py-1 text-xs text-ink-300
-                       transition-colors hover:border-signal-500 hover:text-signal-300"
+                       transition-colors hover:border-signal-500 hover:text-signal-300 disabled:opacity-50"
           >
             {example}
           </button>
@@ -148,7 +286,7 @@ function MicButton({ live, onClick, supported }) {
       onClick={onClick}
       disabled={!supported}
       aria-pressed={live}
-      aria-label={live ? 'Stop listening' : 'Start listening'}
+      aria-label={live ? 'Stop voice agent' : 'Start hands-free voice agent'}
       className={`relative grid size-14 shrink-0 place-items-center rounded-full transition-colors sm:size-16 ${
         live
           ? 'bg-signal-400 text-ink-950'
@@ -158,22 +296,25 @@ function MicButton({ live, onClick, supported }) {
       {live && (
         <>
           <span className="orb-ring absolute inset-0 rounded-full bg-signal-400" />
-          <span className="orb-ring-delayed absolute inset-0 rounded-full bg-signal-400" />
+          <span className="orb-ring orb-ring-delay absolute inset-0 rounded-full bg-signal-400" />
         </>
       )}
-      <span className="relative">{live ? <StopIcon size={20} /> : <MicIcon size={22} />}</span>
+      <span className="relative">{live ? <StopIcon size={20} /> : <MicIcon size={24} />}</span>
     </button>
   );
 }
 
 function Waveform() {
   return (
-    <div className="flex h-5 items-center gap-[3px]" aria-hidden="true">
-      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+    <div className="flex h-4 items-center gap-1" aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((i) => (
         <span
           key={i}
-          className="bar w-[3px] rounded-full bg-signal-400"
-          style={{ height: '100%', animationDelay: `${i * 0.11}s` }}
+          className="w-0.5 rounded-full bg-signal-400"
+          style={{
+            height: `${6 + ((i * 5) % 10)}px`,
+            animation: `orb-pulse 900ms ${i * 110}ms ease-in-out infinite`,
+          }}
         />
       ))}
     </div>

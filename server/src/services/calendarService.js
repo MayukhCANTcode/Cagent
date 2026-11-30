@@ -1,10 +1,13 @@
 import { google } from 'googleapis';
+import { DateTime } from 'luxon';
 import { config } from '../config.js';
 import { User } from '../models/User.js';
 
 const SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/gmail.compose',
   'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.profile',
 ];
 
 export function oauthClient() {
@@ -30,6 +33,17 @@ export async function exchangeCode(code) {
   return tokens;
 }
 
+export async function fetchGoogleProfile(tokens) {
+  const client = oauthClient();
+  client.setCredentials(tokens);
+  const oauth2 = google.oauth2({ version: 'v2', auth: client });
+  const { data } = await oauth2.userinfo.get();
+  return {
+    email: data.email?.toLowerCase(),
+    name: data.name || data.given_name || data.email?.split('@')[0] || 'Student',
+  };
+}
+
 async function calendarFor(user) {
   if (!config.google.enabled || !user.google?.refreshToken) return null;
   const client = oauthClient();
@@ -46,7 +60,7 @@ function toEventBody(task, timezone) {
     task.notes,
     task.course ? `Course: ${task.course}` : null,
     `Category: ${task.category}`,
-    'Created by CampusBuddy',
+    'Created by Cagent',
   ].filter(Boolean);
 
   if (task.kind === 'deadline' || !task.startAt) {
@@ -68,6 +82,18 @@ function toEventBody(task, timezone) {
           }))
           .filter((r) => r.minutes > 0 && r.minutes <= 40320),
       },
+    };
+  }
+
+  if (task.allDay) {
+    const startDay = DateTime.fromJSDate(anchor, { zone: timezone }).toISODate();
+    const endDay = DateTime.fromJSDate(anchor, { zone: timezone }).plus({ days: 1 }).toISODate();
+    return {
+      summary: task.title,
+      location: task.location || undefined,
+      description: descriptionLines.join('\n'),
+      start: { date: startDay },
+      end: { date: endDay },
     };
   }
 
@@ -125,4 +151,35 @@ export async function removeFromCalendar(user, task) {
 
 export async function disconnect(userId) {
   await User.updateOne({ _id: userId }, { $set: { 'google.refreshToken': '', 'google.connectedAt': null } });
+}
+
+/** Create a draft in the student's Gmail account using the existing OAuth token. */
+export async function createGmailDraft(user, { to, subject, body }) {
+  if (!config.google.enabled || !user.google?.refreshToken) {
+    throw new Error('Connect your Google account in Settings first.');
+  }
+  const client = oauthClient();
+  client.setCredentials({ refresh_token: user.google.refreshToken });
+  const gmail = google.gmail({ version: 'v1', auth: client });
+
+  const lines = [
+    to ? `To: ${to}` : null,
+    `Subject: ${subject || '(No subject)'}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset="UTF-8"',
+    '',
+    body || '',
+  ].filter((l) => l !== null);
+
+  const raw = Buffer.from(lines.join('\r\n'), 'utf8')
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+
+  const res = await gmail.users.drafts.create({
+    userId: 'me',
+    requestBody: { message: { raw } },
+  });
+  return res.data;
 }
